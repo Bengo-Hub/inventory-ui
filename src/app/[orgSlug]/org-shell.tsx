@@ -173,7 +173,7 @@ export function OrgShell({ children }: { children: ReactNode }) {
                       * min-height:auto and overflow-y-auto never creates a scroll context.
                       */}
                     <div className="fixed inset-0 flex overflow-hidden bg-background">
-                        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                        <Sidebar open={sidebarOpen} onOpenChange={setSidebarOpen} />
                         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                             <Header onMenuClick={() => setSidebarOpen(true)} />
                             <SubscriptionBanner />

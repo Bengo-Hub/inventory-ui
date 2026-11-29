@@ -1,6 +1,5 @@
 'use client';
 
-import { cn } from '@/lib/utils';
 import {
   ArrowRightLeft,
   BarChart3,
@@ -8,7 +7,6 @@ import {
   Boxes,
   Calendar,
   ChefHat,
-  ChevronDown,
   ClipboardCheck,
   ClipboardList,
   Factory,
@@ -19,7 +17,6 @@ import {
   Gauge,
   LayoutDashboard,
   Layers,
-  LogOut,
   Package,
   PackagePlus,
   Bookmark,
@@ -34,12 +31,13 @@ import {
   Truck,
   Users,
   Warehouse,
-  X,
   TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useTheme } from 'next-themes';
+import { TenantAppSidebar } from '@bengo-hub/shared-ui-lib/tenant';
+import type { AppSidebarGroup, AppSidebarIcon, AppSidebarItem } from '@bengo-hub/shared-ui-lib/navigation';
 import { useBranding } from '@/providers/branding-provider';
 import { useAuthStore } from '@/store/auth';
 import { isPlatformOwner as checkPlatformOwner } from '@/lib/auth/permissions';
@@ -50,11 +48,13 @@ import { nomenclatureFor } from '@/lib/use-case-nomenclature';
 import { hasModule } from '@/lib/use-case-modules';
 import { useRecipeScope } from '@/hooks/use-recipe-scope';
 import { FeatureLock } from '@bengo-hub/shared-ui-lib/subscription';
-import { MediaImage } from '@bengo-hub/shared-ui-lib/media';
+
+/** Element id of the sidebar, for the header menu button's aria-controls. */
+export const SIDEBAR_ID = 'app-sidebar';
 
 interface SidebarProps {
   open?: boolean;
-  onClose?: () => void;
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface NavItem {
@@ -101,95 +101,19 @@ const MODULE_FEATURE: Record<string, string> = {
   warranties: 'warranties',
 };
 
-// ── Nav link ──────────────────────────────────────────────────────────────────
-
-function NavLink({ item, orgSlug, onClose }: { item: NavItem; orgSlug: string; onClose?: () => void }) {
-  const pathname = usePathname();
-  const href = `/${orgSlug}${item.href}`;
-  const active = item.href === '' ? pathname === `/${orgSlug}` : !item.href.startsWith('http') && pathname.startsWith(href);
-  const Icon = item.icon;
-
-  const link = (
-    <Link
-      href={item.href.startsWith('http') ? item.href : href}
-      onClick={onClose}
-      className={cn(
-        'group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm',
-        active
-          ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25 font-semibold'
-          : 'text-sidebar-foreground/55 hover:text-sidebar-foreground hover:bg-sidebar-foreground/8 font-medium'
-      )}
-    >
-      <Icon className={cn('h-4.5 w-4.5 shrink-0 transition-transform duration-200', !active && 'group-hover:scale-110')} />
-      <span className="truncate flex-1">{item.label}</span>
-    </Link>
-  );
-
-  // Locked (plan lacks the feature): keep the item visible with the shared "🔒 <tier>" badge;
-  // clicking opens the shared UpgradeDialog (capture-phase, so the Link never navigates).
-  const feature = item.feature ?? (item.moduleKey ? MODULE_FEATURE[item.moduleKey] : undefined);
-  if (item.locked && feature) {
-    return (
-      <FeatureLock feature={feature} mode="badge" className="pr-2">
-        {link}
-      </FeatureLock>
-    );
-  }
-
-  return link;
-}
-
-// ── Collapsible group ─────────────────────────────────────────────────────────
-
-function NavGroupSection({
-  group,
-  orgSlug,
-  onClose,
-  initialOpen,
-}: {
-  group: NavGroup;
-  orgSlug: string;
-  onClose?: () => void;
-  initialOpen: boolean;
-}) {
-  const [open, setOpen] = useState(initialOpen);
-
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 mb-1 py-0.5 group/header"
-        aria-expanded={open}
-      >
-        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-sidebar-foreground/25 group-hover/header:text-sidebar-foreground/40 transition-colors">
-          {group.label}
-        </span>
-        <ChevronDown
-          className={cn(
-            'h-3 w-3 text-sidebar-foreground/20 transition-all duration-200 group-hover/header:text-sidebar-foreground/40',
-            open && 'rotate-180'
-          )}
-        />
-      </button>
-      {open && (
-        <div className="space-y-0.5">
-          {group.items.map((item) => (
-            <NavLink key={item.href + item.label} item={item} orgSlug={orgSlug} onClose={onClose} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Sidebar ───────────────────────────────────────────────────────────────────
 
-export function Sidebar({ open = false, onClose }: SidebarProps) {
+/**
+ * The shared tenant sidebar (shared-ui-lib TenantAppSidebar): tenant logo, labelled foldable
+ * groups, the "Signed in as" card with dark mode and Sign out. Items are filtered by the outlet
+ * use case only; plan-locked items stay visible behind the shared FeatureLock chip.
+ */
+export function Sidebar({ open = false, onOpenChange }: SidebarProps) {
   const params = useParams();
   const pathname = usePathname();
   const orgSlug = params?.orgSlug as string;
-  const { tenant, getServiceTitle } = useBranding();
+  const { tenant } = useBranding();
+  const { resolvedTheme, setTheme } = useTheme();
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const { outlet, clearOutlet } = useOutletStore();
@@ -357,137 +281,63 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
     }))
     .filter((group) => group.items.length > 0);
 
-  function isGroupInitiallyOpen(group: NavGroup): boolean {
-    if (!group.defaultCollapsed) return true;
-    return group.items.some((item) => {
-      const href = `/${orgSlug}${item.href}`;
-      return item.href === '' ? pathname === `/${orgSlug}` : pathname?.startsWith(href);
-    });
-  }
+  // ── Shared sidebar groups ─────────────────────────────────────────────────
+
+  const toItem = (item: NavItem): AppSidebarItem => {
+    const external = item.href.startsWith('http');
+    // Locked (plan lacks the feature): the item stays visible with the shared tier badge and the
+    // click opens the shared UpgradeDialog (see renderFeatureLock below).
+    const feature = item.feature ?? (item.moduleKey ? MODULE_FEATURE[item.moduleKey] : undefined);
+    return {
+      key: item.href + item.label,
+      href: external ? item.href : `/${orgSlug}${item.href}`,
+      label: item.label,
+      icon: item.icon as AppSidebarIcon,
+      exact: item.href === '',
+      feature: item.locked ? feature : undefined,
+    };
+  };
+
+  const groups: AppSidebarGroup[] = navGroups.map((group) => ({
+    key: group.label,
+    label: group.label,
+    // Collapsed-by-default groups still open when they hold the active route (AppSidebar rule).
+    defaultOpen: !group.defaultCollapsed,
+    items: group.items.map(toItem),
+  }));
+  // Platform section, platform owners only. "Devices" and "Licenses" links were removed: no
+  // pages exist for them under src/app/[orgSlug]/platform/. Re-add once those are built.
+  groups.push({
+    key: 'platform',
+    label: 'Platform',
+    hidden: !isPlatformOwner,
+    items: [toItem({ label: 'Platform Admin', icon: Shield, href: '/platform' })],
+  });
 
   // ── User display ──────────────────────────────────────────────────────────
 
   const displayName = user?.fullName || tenant?.orgName || orgSlug;
-  const displayInitial = displayName?.[0]?.toUpperCase() ?? '?';
-
-  // ── Content ───────────────────────────────────────────────────────────────
-
-  const content = (
-    <div className="flex flex-col h-full bg-sidebar border-r border-sidebar-border">
-      {/* Logo / tenant — proportional logo contained in 72px band, or pill fallback */}
-      <div className="border-b border-sidebar-border shrink-0 overflow-hidden" style={{ height: '72px' }}>
-        {tenant?.logoUrl ? (
-          <div className="flex items-center h-full px-3 py-2">
-            <MediaImage
-              src={tenant.logoUrl}
-              displayWidth={220}
-              loading="eager"
-              alt={tenant.name ?? orgSlug}
-              className="h-full w-auto max-w-full object-contain"
-            />
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 h-full px-4">
-            <div className="h-10 w-10 shrink-0 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
-              <span className="text-sm font-bold text-primary-foreground">
-                {(tenant?.orgName ?? orgSlug).slice(0, 2).toUpperCase()}
-              </span>
-            </div>
-            <span className="text-sm font-bold text-sidebar-foreground truncate">
-              {tenant?.orgName ?? orgSlug}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Nav groups */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-hide">
-        {navGroups.map((group) => (
-          <NavGroupSection
-            key={group.label}
-            group={group}
-            orgSlug={orgSlug}
-            onClose={onClose}
-            initialOpen={isGroupInitiallyOpen(group)}
-          />
-        ))}
-
-        {/* Platform section — superuser only */}
-        {isPlatformOwner && (
-          <div>
-            <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-sidebar-foreground/25">
-              Platform
-            </p>
-            <div className="space-y-0.5">
-              <NavLink item={{ label: 'Platform Admin', icon: Shield, href: '/platform' }} orgSlug={orgSlug} onClose={onClose} />
-              {/* "Devices" and "Licenses" links removed — no corresponding pages exist under
-                  src/app/[orgSlug]/platform/ (confirmed 404s), and no spec exists for what they
-                  were meant to contain. Re-add once those pages/features are actually built. */}
-            </div>
-          </div>
-        )}
-      </nav>
-
-      {/* User footer */}
-      <div className="px-3 py-4 border-t border-sidebar-border">
-        <div className="flex items-center gap-3 px-3 py-3 rounded-xl bg-sidebar-foreground/5">
-          <div className="h-8 w-8 rounded-lg bg-primary/25 flex items-center justify-center shrink-0">
-            <span className="text-xs font-bold text-primary">{displayInitial}</span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-sidebar-foreground truncate">{displayName}</p>
-            <p className="text-[10px] text-sidebar-foreground/40 mt-0.5">{outlet?.name ?? 'Inventory'}</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="h-7 w-7 rounded-lg flex items-center justify-center text-sidebar-foreground/35 hover:text-rose-400 hover:bg-sidebar-foreground/8 transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 
   return (
-    <>
-      {/* Mobile overlay */}
-      {open && (
-        <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
-          onClick={onClose}
-          aria-hidden
-        />
+    <TenantAppSidebar
+      id={SIDEBAR_ID}
+      appName="Inventory"
+      serviceKey="inventory"
+      brand={{ href: `/${orgSlug}`, badge: isPlatformOwner ? 'Platform' : undefined }}
+      groups={groups}
+      pathname={pathname}
+      renderFeatureLock={(feature, node) => (
+        <FeatureLock feature={feature} mode="badge" className="pr-2">
+          {node}
+        </FeatureLock>
       )}
-
-      <aside
-        className={cn(
-          // Mobile: fixed overlay that slides in/out
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col transition-transform duration-300',
-          // Desktop: static flex child inside the fixed shell — reset inset so
-          // the fixed-position mobile classes don't bleed through, h-full fills
-          // the shell height, sticky is NOT used (it's disabled by overflow:hidden
-          // ancestors and the shell is already viewport-locked via fixed inset-0)
-          'lg:static lg:inset-auto lg:h-full lg:z-auto lg:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        )}
-      >
-        {/* Mobile header bar */}
-        <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 lg:hidden bg-sidebar">
-          <span className="text-sm font-semibold text-sidebar-foreground">Menu</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center rounded-lg text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-foreground/10 transition-colors"
-            aria-label="Close menu"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto">{content}</div>
-      </aside>
-    </>
+      LinkComponent={Link}
+      user={user ? { name: displayName, email: user.email, subtitle: outlet?.name ?? 'Inventory' } : null}
+      onSignOut={() => void handleLogout()}
+      theme={{ isDark: resolvedTheme === 'dark', onToggle: () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark') }}
+      mobileOpen={open}
+      onMobileOpenChange={onOpenChange}
+    />
   );
 }
+
