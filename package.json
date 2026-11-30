@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "type-check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test node-tests/*.test.ts",
     "test:e2e": "playwright test",
     "docs:capture": "playwright test e2e/docs-capture --headed"
   },
