@@ -36,6 +36,8 @@ export default function DeadstockPage() {
     const params = useParams();
     const org = params?.orgSlug as string;
     const [days, setDays] = useState(90);
+    // Read the clock once per visit, not on every render (render stays pure).
+    const [now] = useState(() => Date.now());
     const { scope, scopeName, picker } = useReportLocation(org);
     const { filters, bar, setOffset } = useReportItemFilters(org, PAGE_SIZE);
     const { data, isLoading, isError, refetch, isFetching } = useDeadstock(org, days, scope, filters);
@@ -52,7 +54,7 @@ export default function DeadstockPage() {
 
     // History shorter than the window: say so, so a short history is never read as "nothing sells".
     const historyDays = data?.history_since
-        ? Math.floor((Date.now() - new Date(data.history_since).getTime()) / 86_400_000)
+        ? Math.floor((now - new Date(data.history_since).getTime()) / 86_400_000)
         : undefined;
     const shortHistory = historyDays != null && historyDays < days;
 

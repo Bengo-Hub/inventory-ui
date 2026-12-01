@@ -5,6 +5,7 @@
 
 import { Badge, Button } from '@/components/ui/base';
 import { RotateCcw } from 'lucide-react';
+import { useState } from 'react';
 import type { DataTableColumn } from '@bengo-hub/shared-ui-lib/data-table';
 import type { Item } from '@/lib/api/items';
 import { getActiveTimeZone } from '@/lib/user-timezone';
@@ -14,6 +15,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Time left before the hourly purge deletes the item. Items with stock or document history are
 // never deleted (they stay hidden here for the audit trail), so they show why instead.
 function PurgeCountdown({ item }: { item: Item }) {
+  // Read the clock when the row mounts, not on every render (render stays pure).
+  const [now] = useState(() => Date.now());
   if (!item.eol_purge_at) {
     if (!item.eol_kept_reason) return <span className="text-muted-foreground">—</span>;
     return (
@@ -24,7 +27,7 @@ function PurgeCountdown({ item }: { item: Item }) {
     );
   }
   const at = new Date(item.eol_purge_at);
-  const left = at.getTime() - Date.now();
+  const left = at.getTime() - now;
   const days = Math.ceil(left / DAY_MS);
   const label = left <= 0 ? 'Due now' : days <= 1 ? 'Under a day' : `${days} days`;
   const variant = left <= 0 || days <= 3 ? 'error' : days <= 7 ? 'warning' : 'default';
