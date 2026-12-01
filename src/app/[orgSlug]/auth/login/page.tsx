@@ -2,6 +2,7 @@
 
 import { BrandedAuthShell } from '@/components/auth/branded-auth-shell';
 import { IdleScreensaver } from '@/components/idle-screensaver';
+import { useStoredValue } from '@/hooks/use-stored-value';
 import { useAuthStore } from '@/store/auth';
 import { Fingerprint, Loader2, LogIn } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -17,14 +18,8 @@ function LoginContent() {
   const status = useAuthStore((s) => s.status);
   const redirectToSSO = useAuthStore((s) => s.redirectToSSO);
   const [submitting, setSubmitting] = useState(false);
-  const [lastEmail, setLastEmail] = useState<string | null>(null);
+  const lastEmail = useStoredValue('local', 'sso_last_email');
   const forwarded = useRef(false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setLastEmail(localStorage.getItem('sso_last_email'));
-    }
-  }, []);
 
   // Already authenticated → forward to the outlet-selection gate (or returnTo).
   useEffect(() => {

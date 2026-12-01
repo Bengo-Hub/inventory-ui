@@ -140,17 +140,18 @@ function GeneralTab({ orgSlug }: { orgSlug: string }) {
     expiryWarningDays: 30,
   });
 
-  useEffect(() => {
-    if (settings) {
-      setForm({
-        notificationEmail: settings.notification_email ?? '',
-        defaultWarehouseId: settings.default_warehouse_id ?? '',
-        enableLowStockNotifications: settings.enable_low_stock_notifications,
-        enableExpiryNotifications: settings.enable_expiry_notifications,
-        expiryWarningDays: settings.expiry_warning_days,
-      });
-    }
-  }, [settings]);
+  // Load the form whenever fresh settings arrive (React's "adjust state when a prop changes").
+  const [syncedSettings, setSyncedSettings] = useState<typeof settings>(undefined);
+  if (settings && settings !== syncedSettings) {
+    setSyncedSettings(settings);
+    setForm({
+      notificationEmail: settings.notification_email ?? '',
+      defaultWarehouseId: settings.default_warehouse_id ?? '',
+      enableLowStockNotifications: settings.enable_low_stock_notifications,
+      enableExpiryNotifications: settings.enable_expiry_notifications,
+      expiryWarningDays: settings.expiry_warning_days,
+    });
+  }
 
   const handleSave = () => {
     update.mutate({
@@ -277,28 +278,28 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
   const [newUnitAbbr, setNewUnitAbbr] = useState('');
   const [newUnitLevel, setNewUnitLevel] = useState('');
 
-  useEffect(() => {
-    if (settings) {
-      setForm({
-        lowStockPct: settings.low_stock_threshold_pct,
-        criticalStockPct: settings.critical_stock_threshold_pct,
-        defaultReorderLevel: settings.default_reorder_level,
-        defaultTargetMargin: settings.default_target_margin_percent ?? 30,
-        costingMethod: settings.costing_method ?? 'wavg',
-        enableLotTracking: settings.enable_lot_tracking,
-        enableExpiryTracking: settings.enable_expiry_tracking,
-        purchaseOrderApprovalRequired: settings.purchase_order_approval_required,
-        autoAdjustOnTransfer: settings.auto_adjust_on_transfer,
-        recipeItemsNonDepletingDefault: settings.recipe_items_non_depleting_default ?? false,
-        recordTheoreticalUsage: settings.record_theoretical_usage ?? true,
-        autoHideOnStockOut: settings.auto_hide_on_stock_out ?? false,
-        perOutletPricingEnabled: settings.per_outlet_pricing_enabled ?? false,
-        batchPeriodPricingEnabled: settings.batch_period_pricing_enabled ?? false,
-        stockAgingThresholdDays: settings.stock_aging_threshold_days ?? 90,
-      });
-      setUnitDefaults(settings.unit_reorder_defaults ?? {});
-    }
-  }, [settings]);
+  const [syncedSettings, setSyncedSettings] = useState<typeof settings>(undefined);
+  if (settings && settings !== syncedSettings) {
+    setSyncedSettings(settings);
+    setForm({
+      lowStockPct: settings.low_stock_threshold_pct,
+      criticalStockPct: settings.critical_stock_threshold_pct,
+      defaultReorderLevel: settings.default_reorder_level,
+      defaultTargetMargin: settings.default_target_margin_percent ?? 30,
+      costingMethod: settings.costing_method ?? 'wavg',
+      enableLotTracking: settings.enable_lot_tracking,
+      enableExpiryTracking: settings.enable_expiry_tracking,
+      purchaseOrderApprovalRequired: settings.purchase_order_approval_required,
+      autoAdjustOnTransfer: settings.auto_adjust_on_transfer,
+      recipeItemsNonDepletingDefault: settings.recipe_items_non_depleting_default ?? false,
+      recordTheoreticalUsage: settings.record_theoretical_usage ?? true,
+      autoHideOnStockOut: settings.auto_hide_on_stock_out ?? false,
+      perOutletPricingEnabled: settings.per_outlet_pricing_enabled ?? false,
+      batchPeriodPricingEnabled: settings.batch_period_pricing_enabled ?? false,
+      stockAgingThresholdDays: settings.stock_aging_threshold_days ?? 90,
+    });
+    setUnitDefaults(settings.unit_reorder_defaults ?? {});
+  }
 
   const handleSave = () => {
     update.mutate({
@@ -1243,14 +1244,14 @@ function TaxComplianceTab({ orgSlug }: { orgSlug: string }) {
 
   const [form, setForm] = useState({ pricesInclusiveOfTax: false, defaultTaxCode: '' });
 
-  useEffect(() => {
-    if (settings) {
-      setForm({
-        pricesInclusiveOfTax: settings.prices_inclusive_of_tax,
-        defaultTaxCode: settings.default_tax_code ?? '',
-      });
-    }
-  }, [settings]);
+  const [syncedSettings, setSyncedSettings] = useState<typeof settings>(undefined);
+  if (settings && settings !== syncedSettings) {
+    setSyncedSettings(settings);
+    setForm({
+      pricesInclusiveOfTax: settings.prices_inclusive_of_tax,
+      defaultTaxCode: settings.default_tax_code ?? '',
+    });
+  }
 
   // A new default tax code replaces the code on every item (hand-set ones included), so the
   // save is confirmed first.

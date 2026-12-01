@@ -5,7 +5,7 @@
 // miscount at dispatch). Defaults every line to the full shipped quantity — confirming with no
 // changes behaves exactly like the old one-click "Mark Received".
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Card, CardContent, CardHeader, Input } from '@/components/ui/base';
 import { X } from 'lucide-react';
@@ -31,13 +31,14 @@ export function ReceiveTransferDialog({ orgSlug, transferId, onClose }: { orgSlu
     const [reasonByLine, setReasonByLine] = useState<Record<string, string>>({});
     const [hydrated, setHydrated] = useState(false);
 
-    useEffect(() => {
-        if (!transfer || hydrated) return;
+    // Prefill once, during render (React's "adjust state when a prop changes"); a later refetch
+    // keeps what the user typed.
+    if (transfer && !hydrated) {
         const qty: Record<string, string> = {};
         for (const l of transfer.lines ?? []) qty[l.id] = String(l.quantity);
         setQtyByLine(qty);
         setHydrated(true);
-    }, [transfer, hydrated]);
+    }
 
     const canReceive = transfer?.status === 'in_transit';
 

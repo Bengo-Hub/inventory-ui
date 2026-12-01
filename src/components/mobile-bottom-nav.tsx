@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useEffect, useState, type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { MobileBottomNav as SharedMobileBottomNav, type MobileNavTab } from '@bengo-hub/shared-ui-lib/navigation';
 
 interface Props {
@@ -44,7 +44,12 @@ export function MobileBottomNav({ onOpenMenu }: Props) {
   const [addOpen, setAddOpen] = useState(false);
 
   // Close the sheet on route change.
-  useEffect(() => { setAddOpen(false); }, [pathname]);
+  // Done during render (React's "adjust state when a prop changes").
+  const [seenPathname, setSeenPathname] = useState(pathname);
+  if (seenPathname !== pathname) {
+    setSeenPathname(pathname);
+    setAddOpen(false);
+  }
 
   const base = `/${orgSlug}`;
   const allow = (perm: string) => isSuperuser || can(perm);

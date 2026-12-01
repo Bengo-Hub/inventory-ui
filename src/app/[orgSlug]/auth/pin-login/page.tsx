@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { KeyRound, LayoutDashboard, Store } from 'lucide-react';
@@ -54,7 +54,8 @@ function PinLoginContent() {
   const [shake, setShake] = useState(false);
   const [keyboard, setKeyboard] = useState<'numeric' | 'qwerty'>('numeric');
   const [shift, setShift] = useState(false);
-  const [forwarded, setForwarded] = useState(false);
+  // Forward only once; a ref, because nothing renders from it.
+  const forwarded = useRef(false);
 
   useEffect(() => {
     pinApi.outlets(orgSlug)
@@ -65,11 +66,11 @@ function PinLoginContent() {
 
   // Already authenticated → forward.
   useEffect(() => {
-    if (status === 'authenticated' && !forwarded) {
-      setForwarded(true);
+    if (status === 'authenticated' && !forwarded.current) {
+      forwarded.current = true;
       router.replace(destination);
     }
-  }, [status, forwarded, orgSlug, destination, router]);
+  }, [status, orgSlug, destination, router]);
 
   const tenantDisplayName = useMemo(() => (tenant as { orgName?: string })?.orgName ?? tenant?.name ?? 'Inventory', [tenant]);
 

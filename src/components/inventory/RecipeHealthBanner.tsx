@@ -4,7 +4,8 @@
 // has open problems. One cached summary request is shared by every page (useRecipeHealthSummary);
 // "Review now" opens the Recipe Health page on the largest problem. Dismissable per session.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useStoredValue } from '@/hooks/use-stored-value';
 import Link from 'next/link';
 import { AlertTriangle, X } from 'lucide-react';
 import { useRecipeHealthSummary } from '@/hooks/use-recipe-health';
@@ -18,15 +19,10 @@ export function RecipeHealthBanner({ orgSlug, className }: { orgSlug: string; cl
   const scope = useRecipeScope(orgSlug);
   const enabled = scope.stockHealth;
   const { data } = useRecipeHealthSummary(orgSlug, enabled);
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
-    try {
-      setDismissed(sessionStorage.getItem(DISMISS_KEY) === '1');
-    } catch {
-      setDismissed(false);
-    }
-  }, []);
+  // Hidden on the server render and until the session flag is read, as before.
+  const dismissedThisSession = useStoredValue('session', DISMISS_KEY, '1') === '1';
+  const [dismissedNow, setDismissed] = useState(false);
+  const dismissed = dismissedNow || dismissedThisSession;
 
   if (!enabled || dismissed || !data) return null;
 

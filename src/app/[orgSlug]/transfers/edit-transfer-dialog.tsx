@@ -5,7 +5,7 @@
 // recreating the whole record. Source/destination warehouse are immutable (shown read-only for
 // context); mirrors the New Transfer dialog's shape, reusing TransferItemsEditor for the items.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Card, CardContent, CardHeader, Input } from '@/components/ui/base';
 import { X } from 'lucide-react';
@@ -30,9 +30,9 @@ export function EditTransferDialog({ orgSlug, transferId, onClose }: { orgSlug: 
     const [hydrated, setHydrated] = useState(false);
 
     // Prefill once the transfer loads — guarded so a background refetch (e.g. from another tab)
-    // doesn't clobber in-progress edits.
-    useEffect(() => {
-        if (!transfer || hydrated) return;
+    // doesn't clobber in-progress edits. Done during render (React's "adjust state when a prop
+    // changes"), so the form never paints empty for a frame.
+    if (transfer && !hydrated) {
         setItems((transfer.lines ?? []).map((l) => ({
             itemId: l.item_id,
             itemName: l.item_name || '',
@@ -44,7 +44,7 @@ export function EditTransferDialog({ orgSlug, transferId, onClose }: { orgSlug: 
         setShippingCharges(transfer.shipping_charges ? String(transfer.shipping_charges) : '');
         setTransferDate((transfer.transfer_date || transfer.created_at).slice(0, 10));
         setHydrated(true);
-    }, [transfer, hydrated]);
+    }
 
     const canEdit = transfer?.status === 'draft';
 

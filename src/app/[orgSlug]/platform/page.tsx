@@ -122,9 +122,12 @@ export default function PlatformPage() {
         enableAuditLog: true,
     });
 
-    useEffect(() => {
-        if (config) setConfigForm(config);
-    }, [config]);
+    // Load the form whenever fresh config arrives (React's "adjust state when a prop changes").
+    const [syncedConfig, setSyncedConfig] = useState<SystemConfig | undefined>(undefined);
+    if (config && config !== syncedConfig) {
+        setSyncedConfig(config);
+        setConfigForm(config);
+    }
 
     const configMutation = useMutation({
         mutationFn: (payload: SystemConfig) =>
@@ -158,9 +161,11 @@ export default function PlatformPage() {
         enabled: false, defaultThreshold: 10, defaultReorderQty: 50, supplierLeadDays: 3,
     });
 
-    useEffect(() => {
-        if (autoReorder) setReorderForm(autoReorder);
-    }, [autoReorder]);
+    const [syncedReorder, setSyncedReorder] = useState<AutoReorderConfig | undefined>(undefined);
+    if (autoReorder && autoReorder !== syncedReorder) {
+        setSyncedReorder(autoReorder);
+        setReorderForm(autoReorder);
+    }
 
     const reorderMutation = useMutation({
         mutationFn: (payload: AutoReorderConfig) =>
@@ -185,9 +190,11 @@ export default function PlatformPage() {
         lowStockThreshold: 15, outOfStockAlertEnabled: true, emailNotifications: true, dashboardAlerts: true,
     });
 
-    useEffect(() => {
-        if (stockAlerts) setAlertForm(stockAlerts);
-    }, [stockAlerts]);
+    const [syncedAlerts, setSyncedAlerts] = useState<StockAlertConfig | undefined>(undefined);
+    if (stockAlerts && stockAlerts !== syncedAlerts) {
+        setSyncedAlerts(stockAlerts);
+        setAlertForm(stockAlerts);
+    }
 
     const alertMutation = useMutation({
         mutationFn: (payload: StockAlertConfig) =>

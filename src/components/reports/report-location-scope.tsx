@@ -10,7 +10,7 @@ import { useWarehouses } from '@/hooks/useWarehouses';
 import type { ReportLocationScope } from '@/lib/api/reports';
 import { useOutletFilterStore } from '@/store/outlet-filter';
 import { MapPin } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 const ALL_LOCATIONS_ID = '__all__';
 
@@ -37,7 +37,12 @@ export function useReportLocation(org: string): ReportLocation {
     const { data: warehouses } = useWarehouses(org);
     const [warehouseId, setWarehouseId] = useState('');
     // A location picked under another outlet no longer applies once the outlet changes.
-    useEffect(() => { setWarehouseId(''); }, [outletId]);
+    // Cleared during render (React's "adjust state when a prop changes").
+    const [seenOutletId, setSeenOutletId] = useState(outletId);
+    if (seenOutletId !== outletId) {
+        setSeenOutletId(outletId);
+        setWarehouseId('');
+    }
 
     const allLabel = selectedOutlet ? `All ${selectedOutlet.name} locations` : 'All Locations';
     const options = useMemo(

@@ -169,9 +169,14 @@ export function PlatformScreensaverCard() {
   const update = useUpdatePlatformScreensaver();
   const [seconds, setSeconds] = useState<number>(DEFAULT_IDLE_SECONDS);
 
-  useEffect(() => {
-    if (setting?.config_value) setSeconds(clampIdleSeconds(parseInt(setting.config_value, 10)));
-  }, [setting?.config_value]);
+  // Load the saved value whenever it changes (during render: React's "adjust state when a prop
+  // changes").
+  const configValue = setting?.config_value;
+  const [seenConfigValue, setSeenConfigValue] = useState<string | undefined>(undefined);
+  if (seenConfigValue !== configValue) {
+    setSeenConfigValue(configValue);
+    if (configValue) setSeconds(clampIdleSeconds(parseInt(configValue, 10)));
+  }
 
   return (
     <Card>

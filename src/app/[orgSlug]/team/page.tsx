@@ -408,9 +408,8 @@ function RolesTab({ orgSlug, canManage }: { orgSlug: string; canManage: boolean 
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({ role_code: '', name: '', description: '' });
 
-  useEffect(() => {
-    if (!selected && roles.length) setSelected(roles[0].id);
-  }, [roles, selected]);
+  // Until a role is picked, the first one shows.
+  const activeRole = selected ?? roles[0]?.id ?? null;
 
   if (isLoading) return <Loading />;
 
@@ -444,7 +443,7 @@ function RolesTab({ orgSlug, canManage }: { orgSlug: string; canManage: boolean 
             <button
               key={r.id}
               onClick={() => setSelected(r.id)}
-              className={`w-full flex items-center justify-between gap-2 p-2 rounded-lg text-left text-sm ${selected === r.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-accent/10'}`}
+              className={`w-full flex items-center justify-between gap-2 p-2 rounded-lg text-left text-sm ${activeRole === r.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-accent/10'}`}
             >
               <span className="truncate">{r.name}</span>
               {r.is_system && <Badge variant="outline">system</Badge>}
@@ -453,7 +452,7 @@ function RolesTab({ orgSlug, canManage }: { orgSlug: string; canManage: boolean 
         </CardContent>
       </Card>
 
-      {selected && <RolePermissionMatrix orgSlug={orgSlug} roleId={selected} canManage={canManage} />}
+      {activeRole && <RolePermissionMatrix orgSlug={orgSlug} roleId={activeRole} canManage={canManage} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useBiometric } from '@/hooks/use-biometric';
+import { useStoredValue } from '@/hooks/use-stored-value';
 import { useAuthStore } from '@/store/auth';
 import { sanitizedReturnTo } from '@/lib/auth/return-to';
 import { SSOCallbackError } from '@bengo-hub/shared-ui-lib/auth';
@@ -22,31 +23,20 @@ function AuthCallbackContent() {
     // Authoritative tenant for this sign-in: the slug we persisted when starting SSO. SSO may
     // return to a registered default callback under a DIFFERENT slug (this was the bug that
     // landed users on `codevertex`); the persisted slug keeps us on the intended tenant.
-    const [orgSlug, setOrgSlug] = useState(urlSlug);
-    const [slugReady, setSlugReady] = useState(false);
+    // Read once when the page mounts and kept for its life: the success path clears the stored
+    // slug before it navigates, and the redirect must still use the intended tenant. It only feeds
+    // effects and click handlers, never the markup, so the server render (no storage) matches.
+    const [orgSlug] = useState(() => {
+        if (typeof window === 'undefined') return urlSlug;
+        try { return sessionStorage.getItem('sso_org_slug') || urlSlug; } catch { return urlSlug; }
+    });
     // The user's remembered tenant — used to rescue them when SSO denies the URL's tenant
     // (e.g. they landed on /codevertex but belong to codevertex-demo).
-    const [lastTenant, setLastTenant] = useState<string | null>(null);
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const intended = sessionStorage.getItem('sso_org_slug');
-            if (intended && intended !== urlSlug) setOrgSlug(intended);
-            try { setLastTenant(localStorage.getItem('tenantSlug')); } catch { /* ignore */ }
-        }
-        setSlugReady(true);
-    }, [urlSlug]);
+    const lastTenant = useStoredValue('local', 'tenantSlug');
 
-    const [lastEmail, setLastEmail] = useState<string | null>(null);
-    const [biometricAvailable, setBiometricAvailable] = useState(false);
-
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const email = localStorage.getItem('sso_last_email');
-            const registered = localStorage.getItem('pwa_biometric_registered') === 'true';
-            setLastEmail(email);
-            setBiometricAvailable(!!email && registered);
-        }
-    }, []);
+    const lastEmail = useStoredValue('local', 'sso_last_email');
+    const biometricRegistered = useStoredValue('local', 'pwa_biometric_registered') === 'true';
+    const biometricAvailable = !!lastEmail && biometricRegistered;
 
     const { isSupported, isLoading: biometricLoading, state: biometricState, error: biometricError, authenticate } = useBiometric({
         onAuthSuccess: async (tokens) => {
@@ -55,14 +45,14 @@ function AuthCallbackContent() {
     });
 
     useEffect(() => {
-        if (slugReady && code && orgSlug && !hasStarted.current) {
+        if (code && orgSlug && !hasStarted.current) {
             hasStarted.current = true;
             // redirect_uri for the token exchange MUST match the URL SSO actually returned to
             // (the current route's slug), even when we fetch the profile for the intended tenant.
             const callbackUrl = `${window.location.origin}/${urlSlug}/auth/callback`;
             handleSSOCallback(orgSlug, code, callbackUrl);
         }
-    }, [slugReady, code, orgSlug, urlSlug, handleSSOCallback]);
+    }, [code, orgSlug, urlSlug, handleSSOCallback]);
 
     useEffect(() => {
         if (status === 'authenticated') {

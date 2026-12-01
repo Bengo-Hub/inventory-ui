@@ -89,10 +89,14 @@ export function EtimsCodeSelect({ orgSlug, codeType, value, onChange, placeholde
     return hit?.name;
   }, [list, resolved.data, value]);
 
-  // Reset the active row whenever the visible list changes.
-  useEffect(() => {
+  // Reset the active row whenever the visible list changes (during render: React's "adjust
+  // state when a prop changes").
+  const listKey = `${open}|${effectiveQuery}`;
+  const [seenListKey, setSeenListKey] = useState(listKey);
+  if (seenListKey !== listKey) {
+    setSeenListKey(listKey);
     setActiveIndex(0);
-  }, [effectiveQuery, open]);
+  }
 
   function pick(code: string) {
     onChange(code);

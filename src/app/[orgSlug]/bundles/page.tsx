@@ -36,7 +36,7 @@ const PRICE_BASES: { value: PriceBasis; label: string }[] = [
 const bundleSelectCls = 'w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm focus:ring-1 focus:ring-ring focus:outline-none appearance-none';
 import { Minus, Package, Plus, Trash2, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 
@@ -65,13 +65,12 @@ interface BundleModalProps {
 function BundleModal({ orgSlug, editing, onClose, onCreate, onUpdate, isPending, allItems }: BundleModalProps) {
     const [name, setName] = useState(editing?.name ?? '');
     const [itemId, setItemId] = useState(editing?.item_id ?? '');
-    const [itemName, setItemName] = useState(() => {
-        if (editing) {
-            const found = allItems.find(i => i.id === editing.item_id);
-            return found ? `${found.name} (${found.sku})` : '';
-        }
-        return '';
-    });
+    // The parent keys this modal by the bundle being edited, so every field starts from `editing`.
+    // The bundle item's label waits on the item list, so until a new item is picked it is derived
+    // from that list rather than copied into state.
+    const [pickedItemName, setItemName] = useState<string | null>(null);
+    const editingItem = editing ? allItems.find(i => i.id === editing.item_id) : undefined;
+    const itemName = pickedItemName ?? (editingItem ? `${editingItem.name} (${editingItem.sku})` : '');
     const [isActive, setIsActive] = useState(editing?.is_active ?? true);
     const [packageType, setPackageType] = useState<PackageType>(editing?.package_type ?? 'RETAIL_KIT');
     const [priceBasis, setPriceBasis] = useState<PriceBasis>(editing?.price_basis ?? 'flat');
@@ -92,29 +91,6 @@ function BundleModal({ orgSlug, editing, onClose, onCreate, onUpdate, isPending,
 
     // Conference/event packages expose meal-period tagging on components.
     const isPackage = packageType !== 'RETAIL_KIT';
-
-    useEffect(() => {
-        if (editing) {
-            setName(editing.name);
-            setItemId(editing.item_id);
-            const found = allItems.find(i => i.id === editing.item_id);
-            setItemName(found ? `${found.name} (${found.sku})` : '');
-            setIsActive(editing.is_active);
-            setPackageType(editing.package_type ?? 'RETAIL_KIT');
-            setPriceBasis(editing.price_basis ?? 'flat');
-            setMinDelegates(editing.min_delegates != null ? String(editing.min_delegates) : '');
-            setAccommodationIncluded(editing.accommodation_included ?? false);
-            setSessionsTotal(editing.sessions_total != null ? String(editing.sessions_total) : '');
-            setValidityDays(editing.validity_days != null ? String(editing.validity_days) : '');
-            setComponents(editing.components.map(c => ({
-                component_item_id: c.component_item_id,
-                item_name: c.item_name ?? c.component_item_id,
-                quantity: c.quantity,
-                component_kind: c.component_kind,
-                meal_period: c.meal_period ?? '',
-            })));
-        }
-    }, [editing, allItems]);
 
     function updateComponentMeal(id: string, meal: MealPeriod | '') {
         setComponents(prev => prev.map(c => c.component_item_id === id
@@ -477,7 +453,7 @@ export default function BundlesPage() {
             .catch(() => toast.error('Could not export bundle spec. Please try again.'));
     }
 
-    const columns = useMemo(() => buildBundleColumns({ onEdit: openEdit, onDelete: setDeleteTarget, onPrint: (b, format) => previewBundle(b, format) }), []);
+    const columns = buildBundleColumns({ onEdit: openEdit, onDelete: setDeleteTarget, onPrint: (b, format) => previewBundle(b, format) });
 
     return (
         <div className="p-6 space-y-6 max-w-5xl mx-auto">
@@ -529,6 +505,7 @@ export default function BundlesPage() {
 
             {modalOpen && (
                 <BundleModal
+                    key={editing?.id ?? 'new'}
                     orgSlug={orgSlug}
                     editing={editing}
                     onClose={closeModal}

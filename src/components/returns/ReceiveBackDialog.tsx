@@ -10,7 +10,7 @@ import type { PurchaseReturn } from '@/lib/api/purchase-returns';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { DECIMAL_STEP, localDateInput, parseDecimal, roundDecimal } from '@/lib/utils';
 import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 interface Props {
@@ -29,14 +29,18 @@ export function ReceiveBackDialog({ org, order, onClose }: Props) {
   const [notes, setNotes] = useState('');
 
   // Re-seed on every open: the line list and the default day belong to the order being shown.
-  useEffect(() => {
-    if (!order) return;
-    const seeded: Record<string, Entry> = {};
-    for (const l of order.lines) seeded[l.id] = { returned: l.outstanding_qty > 0 ? String(l.outstanding_qty) : '', writtenOff: '' };
-    setEntries(seeded);
-    setDate(localDateInput());
-    setNotes('');
-  }, [order]);
+  // Done during render when the order changes (React's "adjust state when a prop changes").
+  const [seededFor, setSeededFor] = useState<PurchaseReturn | null | undefined>(undefined);
+  if (order !== seededFor) {
+    setSeededFor(order);
+    if (order) {
+      const seeded: Record<string, Entry> = {};
+      for (const l of order.lines) seeded[l.id] = { returned: l.outstanding_qty > 0 ? String(l.outstanding_qty) : '', writtenOff: '' };
+      setEntries(seeded);
+      setDate(localDateInput());
+      setNotes('');
+    }
+  }
 
   if (!order) return null;
 

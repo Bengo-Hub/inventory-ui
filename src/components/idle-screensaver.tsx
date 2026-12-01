@@ -1,8 +1,7 @@
 'use client';
 
 import { Package } from 'lucide-react';
-import { useMemo } from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useBranding } from '@/providers/branding-provider';
 import { DEFAULT_IDLE_SECONDS, useIdle } from '@/hooks/use-idle';
 import { resolveIdleSeconds } from '@/hooks/use-screensaver-timeout';
@@ -25,15 +24,23 @@ interface IdleScreensaverProps {
   onWake?: () => void;
 }
 
+// The wall clock as an external store that ticks every second while `active`; the snapshot is
+// the whole second, so React re-renders once per tick. Null on the server and while inactive.
 function useClock(active: boolean) {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, [active]);
-  return now;
+  const subscribe = useCallback(
+    (onTick: () => void) => {
+      if (!active) return () => {};
+      const id = setInterval(onTick, 1000);
+      return () => clearInterval(id);
+    },
+    [active],
+  );
+  const second = useSyncExternalStore(
+    subscribe,
+    () => (active ? Math.floor(Date.now() / 1000) : null),
+    () => null,
+  );
+  return useMemo(() => (second == null ? null : new Date(second * 1000)), [second]);
 }
 
 /**

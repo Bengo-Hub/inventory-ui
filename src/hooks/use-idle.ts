@@ -68,9 +68,16 @@ export function useIdle(timeoutMs: number, enabled = true): { idle: boolean; wak
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastReset = useRef(0);
 
+  // Turning detection off clears the idle state, during render (React's "adjust state when a
+  // prop changes") rather than in the effect below.
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (wasEnabled !== enabled) {
+    setWasEnabled(enabled);
+    if (!enabled) setIdle(false);
+  }
+
   useEffect(() => {
     if (!enabled) {
-      setIdle(false);
       if (timer.current) clearTimeout(timer.current);
       return;
     }

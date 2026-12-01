@@ -42,8 +42,14 @@ export function useReportItemFilters(org: string, pageSize: number): ReportItemF
         const t = setTimeout(() => setDebounced(search), 350);
         return () => clearTimeout(t);
     }, [search]);
-    // Any filter change starts again from the first page.
-    useEffect(() => { setOffset(0); }, [categoryId, brandId, debounced]);
+    // Any filter change starts again from the first page (during render: React's "adjust state
+    // when a prop changes").
+    const filterKey = JSON.stringify([categoryId, brandId, debounced]);
+    const [seenFilterKey, setSeenFilterKey] = useState(filterKey);
+    if (seenFilterKey !== filterKey) {
+        setSeenFilterKey(filterKey);
+        setOffset(0);
+    }
 
     const filters = useMemo<ReportItemFilters>(
         () => ({ categoryId: categoryId || undefined, brandId: brandId || undefined, search: debounced || undefined, offset, limit: pageSize }),
