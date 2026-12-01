@@ -11,8 +11,10 @@ import { useActiveWarehouse } from '@/hooks/useActiveWarehouse';
 import { ActiveWarehousePicker } from '@/components/inventory/ActiveWarehousePicker';
 import { AdjustmentDateField } from '@/components/inventory/AdjustmentDateField';
 import { ADJUSTMENT_BACKDATE_DAYS, adjustmentDateParam } from '@/lib/adjustment-date';
-import { type CreateGRNLineInput } from '@/lib/api/goods-receipts';
+import { type CreateGRNInput, type CreateGRNLineInput } from '@/lib/api/goods-receipts';
 import { apiErrorMessage } from '@/lib/api/error-message';
+import { priceGuardFromError, type PriceGuardResponse } from '@/lib/price-guard';
+import { PriceGuardDialog } from '@/components/inventory/PriceGuardDialog';
 import { DECIMAL_STEP, localDateInput, parseDecimal } from '@/lib/utils';
 import { DollarSign, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -57,6 +59,9 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
     // optional otherwise.
     const [lotNumber, setLotNumber] = useState<Record<string, string>>({});
     const [expiryDate, setExpiryDate] = useState<Record<string, string>>({});
+    // The price guard's answer to the last save, and the payload to resend once the user confirms.
+    const [guard, setGuard] = useState<PriceGuardResponse | null>(null);
+    const [pendingReceipt, setPendingReceipt] = useState<CreateGRNInput | null>(null);
 
     // Dropdown of open POs to receive against — pull the max page size rather than paginating.
     const { data: ordersPage } = usePurchaseOrders(org, { limit: 100 });
@@ -189,14 +194,23 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
         if (invalid) { toast.error('Rejected quantity cannot exceed received quantity'); return; }
         if (lines.length === 0) { toast.error('Enter a received quantity, or close a line that will not be delivered'); return; }
         if (receivingWarehouse.unresolved) { toast.error('Select the receiving warehouse before posting'); return; }
-        create.mutate({
+        send({
             warehouse_id: receivingWarehouse.warehouseId || undefined,
             received_date: adjustmentDateParam(receivedDate),
             notes: notes.trim() || undefined,
             lines,
-        }, {
-            onSuccess: () => { toast.success('Goods receipt created (draft) — post it to update stock'); onCreated(); },
-            onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to create goods receipt')),
+        });
+    }
+
+    function send(payload: CreateGRNInput) {
+        create.mutate(payload, {
+            onSuccess: () => { setGuard(null); setPendingReceipt(null); toast.success('Goods receipt created (draft) — post it to update stock'); onCreated(); },
+            onError: async (e) => {
+                // The price guard lists the lines to check; a 409 may be resent with a reason.
+                const g = priceGuardFromError(e);
+                if (g) { setGuard(g); setPendingReceipt(payload); return; }
+                toast.error(await apiErrorMessage(e, 'Failed to create goods receipt'));
+            },
         });
     }
 
@@ -265,7 +279,12 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
                                                   <div className="grid grid-cols-12 gap-2 items-center">
                                                     <div className="col-span-5">
                                                         <p className="text-sm font-medium truncate">{l.item_name ?? l.item_sku ?? l.item_id.slice(0, 8)}</p>
-                                                        <p className="text-xs text-muted-foreground">ordered {l.quantity} · prev. received {l.received_qty ?? 0} · outstanding {out} · accepted {acc}</p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            ordered {l.quantity}{l.unit ? ` ${l.unit}` : ''}
+                                                            {l.stock_units_per_unit && l.stock_units_per_unit !== 1 && l.stock_unit
+                                                                ? ` (1 ${l.unit ?? 'unit'} = ${l.stock_units_per_unit} ${l.stock_unit})`
+                                                                : ''}
+                                                            {' '}· prev. received {l.received_qty ?? 0} · outstanding {out} · accepted {acc}</p>
                                                     </div>
                                                     <Input className="col-span-2" type="number" min="0" step={DECIMAL_STEP} value={received[l.id] ?? String(out)} onChange={(e) => setReceived((s) => ({ ...s, [l.id]: e.target.value }))} />
                                                     <Input className="col-span-2" type="number" min="0" max={rec} step={DECIMAL_STEP} value={rejected[l.id] ?? ''} placeholder="0" onChange={(e) => setRejected((s) => ({ ...s, [l.id]: e.target.value }))} />
@@ -293,7 +312,7 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
                                                   )}
                                                   <div className="grid grid-cols-12 gap-2 items-center">
                                                     <label className="col-span-5 text-[11px] font-medium text-muted-foreground">
-                                                      Actual unit cost <span className="font-semibold text-foreground">(PO price: {l.unit_cost.toFixed(2)})</span>
+                                                      Actual unit cost{l.unit ? ` per ${l.unit}` : ''} <span className="font-semibold text-foreground">(PO price: {l.unit_cost.toFixed(2)})</span>
                                                       {costChanged && (
                                                         <span className={costDeltaPct >= 0 ? 'ml-1 text-amber-600' : 'ml-1 text-emerald-600'}>
                                                           {costDeltaPct >= 0 ? '+' : ''}{costDeltaPct.toFixed(1)}%
@@ -316,12 +335,14 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
                                                       currentCost: info?.currentCost,
                                                       receivedQty: acc,
                                                       receiptCost: cost,
+                                                      stockUnitsPerUnit: l.stock_units_per_unit,
                                                       sellingPrice: priceChanged && priceVal !== undefined && scope === 'all_stock' ? priceVal : currentPrice,
                                                     });
                                                     if (!p) return null;
+                                                    const per = l.stock_unit && l.stock_units_per_unit && l.stock_units_per_unit !== 1 ? ` per ${l.stock_unit}` : '';
                                                     return (
                                                       <p className="text-[11px] text-muted-foreground">
-                                                        Current cost {p.currentCost.toFixed(2)} · this receipt {p.receiptCost.toFixed(2)}.{' '}
+                                                        Current cost {p.currentCost.toFixed(2)}{per} · this receipt {p.receiptCost.toFixed(2)}{per}.{' '}
                                                         {p.method === 'wavg'
                                                           ? <>Average cost becomes <span className="font-semibold text-foreground">{p.resultingCost.toFixed(2)}</span>, used for every unit sold from now on (the receipt keeps its own cost on record).</>
                                                           : <>Stock already on hand keeps selling at its own cost; this receipt&apos;s units cost {p.receiptCost.toFixed(2)} when they sell ({p.method.toUpperCase()}).</>}
@@ -441,6 +462,13 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
                     </CardContent>
                 </Card>
             </div>
+            <PriceGuardDialog
+                guard={guard}
+                onClose={() => { setGuard(null); setPendingReceipt(null); }}
+                onConfirm={(why) => {
+                    if (pendingReceipt) send({ ...pendingReceipt, confirm_price_deviation: true, price_deviation_reason: why });
+                }}
+            />
         </div>
     );
 }

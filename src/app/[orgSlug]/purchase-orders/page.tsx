@@ -24,7 +24,9 @@ import {
     useCloseShortPurchaseOrder,
     useHardDeletePurchaseOrder,
 } from '@/hooks/usePurchaseOrders';
-import type { PurchaseOrder, POStatus, POBudgetCheck } from '@/lib/api/purchase-orders';
+import type { PurchaseOrder, POStatus, POBudgetCheck, CreatePOInput } from '@/lib/api/purchase-orders';
+import { priceGuardFromError, type PriceGuardResponse } from '@/lib/price-guard';
+import { PriceGuardDialog } from '@/components/inventory/PriceGuardDialog';
 import { useSuppliers, useCreateSupplier, useSupplierSearch } from '@/hooks/useSuppliers';
 import { useUnits } from '@/hooks/useUnits';
 import { normalizeUnit, costPerBaseUnit } from '@/lib/units/convert';
@@ -132,7 +134,9 @@ function computeUnitPriceForUnit(item: ItemResult, targetUnitAbbr: string, units
         const derived = costPerBaseUnit(item.cost_price, 1, itemBaseAbbr, targetUnitAbbr || itemBaseAbbr);
         if (derived != null) return String(derived);
     }
-    return resolveDefaultUnitPrice(item);
+    // No price on file converts to this unit. Copying one quoted in another unit (500 per kg on a
+    // line in g) is how 1000x purchase lines happen, so leave it blank for the buyer to type.
+    return targetUnitAbbr ? '' : resolveDefaultUnitPrice(item);
 }
 
 /** SearchAddTable's option shape for the PO item picker — carries the full ItemResult so
@@ -294,6 +298,13 @@ export default function PurchaseOrdersPage() {
     // ItemSearchInput's onSelect used to do inline.
     function addLineFromItem(item: ItemResult) {
         const defaultUnitId = resolveDefaultUnitId(item, units ?? []);
+        const unitMatched = !item.purchase_unit
+            || (units ?? []).some((u) => u.id === defaultUnitId && [u.abbreviation, u.name].some((n) => normalizeUnit(n) === normalizeUnit(item.purchase_unit!)));
+        if (!unitMatched) {
+            toast.warning(`${item.name}: purchase unit "${item.purchase_unit}" is not in your units list`, {
+                description: `The line uses ${unitAbbr(defaultUnitId, units ?? []) || 'no unit'} instead. Check the unit and price before saving.`,
+            });
+        }
         setPoLines((prev) => [...prev, {
             itemId: item.id,
             itemName: item.name,
@@ -401,7 +412,7 @@ export default function PurchaseOrdersPage() {
             });
         if (lines.length === 0) { toast.error('Add at least one item'); return; }
 
-        const payload = {
+        const payload: CreatePOInput = {
             supplier_id: supplierId,
             warehouse_id: activeWarehouse.warehouseId,
             expected_date: expectedDate || undefined,
@@ -413,10 +424,26 @@ export default function PurchaseOrdersPage() {
             additional_shipping_charges: parseDecimal(additionalShipping) > 0 ? parseDecimal(additionalShipping) : undefined,
             line_items: lines,
         };
+        savePO(payload);
+    }
 
+    // The price guard's answer to the last save, and the payload to resend once the user confirms.
+    const [priceGuard, setPriceGuard] = useState<PriceGuardResponse | null>(null);
+    const [pendingPO, setPendingPO] = useState<CreatePOInput | null>(null);
+    function onSaveError(fallback: string, payload: CreatePOInput) {
+        return async (e: unknown) => {
+            const g = priceGuardFromError(e);
+            if (g) { setPriceGuard(g); setPendingPO(payload); return; }
+            toast.error(await apiErrorMessage(e, fallback));
+        };
+    }
+
+    function savePO(payload: CreatePOInput) {
+        const done = () => { setPriceGuard(null); setPendingPO(null); };
         if (amendingId) {
             amendPO.mutate({ id: amendingId, data: payload }, {
                 onSuccess: (res) => {
+                    done();
                     if (res?.returned_to_draft) {
                         toast.warning('Purchase order amended and returned to draft', {
                             description: 'The total or supplier changed, so send it to the supplier again (approval and budget are re-checked).',
@@ -426,14 +453,14 @@ export default function PurchaseOrdersPage() {
                     }
                     closePODialog();
                 },
-                onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to amend purchase order')),
+                onError: onSaveError('Failed to amend purchase order', payload),
             });
             return;
         }
 
         createPO.mutate(payload, {
-            onSuccess: () => { toast.success('Purchase order created'); closePODialog(); },
-            onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to create purchase order')),
+            onSuccess: () => { done(); toast.success('Purchase order created'); closePODialog(); },
+            onError: onSaveError('Failed to create purchase order', payload),
         });
     }
 
@@ -1014,6 +1041,14 @@ export default function PurchaseOrdersPage() {
                 </>
             )}
         </DetailDrawer>
+
+        <PriceGuardDialog
+            guard={priceGuard}
+            onClose={() => { setPriceGuard(null); setPendingPO(null); }}
+            onConfirm={(why) => {
+                if (pendingPO) savePO({ ...pendingPO, confirm_price_deviation: true, price_deviation_reason: why });
+            }}
+        />
 
         <ConfirmDialog
             open={confirmHardDelete && !!poDetail}

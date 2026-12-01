@@ -9,14 +9,22 @@ export interface ReceiptCostInput {
   method: 'wavg' | 'fifo' | 'lifo' | 'fefo' | string;
   onHand?: number;
   currentCost?: number;
+  /** Received quantity and its unit cost, both in the PO (order) unit. */
   receivedQty: number;
   receiptCost: number;
+  /**
+   * How many stock units one order unit holds (1 kg ordered, stocked in g: 1000). onHand,
+   * currentCost and sellingPrice are per stock unit, so the receipt is converted before blending.
+   * Missing or invalid means the two units are the same.
+   */
+  stockUnitsPerUnit?: number;
   sellingPrice?: number;
 }
 
 export interface ReceiptCostPreview {
   method: string;
   currentCost: number;
+  /** The receipt's cost per stock unit. */
   receiptCost: number;
   /** The cost used for units sold after this receipt (average for wavg, receipt cost otherwise). */
   resultingCost: number;
@@ -28,11 +36,14 @@ export interface ReceiptCostPreview {
 export function receiptCostPreview(i: ReceiptCostInput): ReceiptCostPreview | null {
   if (!Number.isFinite(i.receiptCost) || i.receiptCost < 0) return null;
   if (i.currentCost === undefined || !Number.isFinite(i.currentCost)) return null;
-  if (i.receivedQty <= 0 || i.currentCost === i.receiptCost) return null;
+  const f = i.stockUnitsPerUnit && Number.isFinite(i.stockUnitsPerUnit) && i.stockUnitsPerUnit > 0 ? i.stockUnitsPerUnit : 1;
+  const qty = i.receivedQty * f;
+  const receiptCost = Math.round((i.receiptCost / f) * 10000) / 10000;
+  if (qty <= 0 || i.currentCost === receiptCost) return null;
   const onHand = Math.max(0, i.onHand ?? 0);
-  let resultingCost = i.receiptCost;
+  let resultingCost = receiptCost;
   if (i.method === 'wavg' && onHand > 0) {
-    resultingCost = (onHand * i.currentCost + i.receivedQty * i.receiptCost) / (onHand + i.receivedQty);
+    resultingCost = (onHand * i.currentCost + qty * receiptCost) / (onHand + qty);
   }
   resultingCost = Math.round(resultingCost * 10000) / 10000;
   const price = i.sellingPrice;
@@ -40,7 +51,7 @@ export function receiptCostPreview(i: ReceiptCostInput): ReceiptCostPreview | nu
   return {
     method: i.method,
     currentCost: i.currentCost,
-    receiptCost: i.receiptCost,
+    receiptCost,
     resultingCost,
     sellingPrice: price,
     marginPct,
