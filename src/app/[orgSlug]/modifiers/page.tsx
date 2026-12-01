@@ -10,6 +10,7 @@ import { buildModifierColumns, ModifierOptionsPanel } from './modifier-columns';
 import { Plus, Search } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 
@@ -66,7 +67,7 @@ export default function ModifiersPage() {
     const paginatedItems = data?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
-    useMemo(() => { setPage(1); }, [search, pageSize]);
+    useResetPageOnChange(setPage, [search, pageSize]);
 
     function openCreate() {
         setEditing(null);

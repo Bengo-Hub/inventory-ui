@@ -38,7 +38,8 @@ import { SearchableCombobox } from '@bengo-hub/shared-ui-lib/combobox';
 import { SearchAddTable, type SearchAddOption } from '@bengo-hub/shared-ui-lib/search-add-table';
 import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { apiClient } from '@/lib/api/client';
@@ -284,12 +285,9 @@ export default function PurchaseOrdersPage() {
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
     const paginatedItems = orders ?? [];
 
-    useMemo(() => { setPage(1); }, [search, statusFilter, range, pageSize]);
+    useResetPageOnChange(setPage, [search, statusFilter, range, pageSize]);
 
-    const columns = useMemo(
-        () => buildPurchaseOrderColumns({ onView: (po) => setSelectedPO(po.id), onPrint: (po) => previewPO(po) }),
-        [],
-    );
+    const columns = buildPurchaseOrderColumns({ onView: (po) => setSelectedPO(po.id), onPrint: (po) => previewPO(po) });
 
     // Appends a fully-populated row from a SearchAddTable pick — replaces the old "add a blank
     // row, then search inside it" flow (addPOLine/blankPOLine). Mirrors what the per-row

@@ -11,6 +11,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Plus, Search, X, Tag, Award } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { SearchableCombobox } from '@bengo-hub/shared-ui-lib/combobox';
@@ -208,7 +209,7 @@ function CategoriesTab() {
     const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
     const paginatedItems = sorted.slice((page - 1) * pageSize, page * pageSize);
 
-    useMemo(() => { setPage(1); }, [search]);
+    useResetPageOnChange(setPage, [search]);
 
     function openCreate() {
         setEditing(null);
@@ -257,10 +258,7 @@ function CategoriesTab() {
     // For parent select: exclude the category being edited (can't be its own parent)
     const parentOptions = (categories ?? []).filter((c) => !editing || c.id !== editing.id);
 
-    const columns = useMemo(
-        () => buildCategoryColumns({ isDeleting: deleteMutation.isPending, onEdit: openEdit, onDelete: handleDelete }),
-        [deleteMutation.isPending],
-    );
+    const columns = buildCategoryColumns({ isDeleting: deleteMutation.isPending, onEdit: openEdit, onDelete: handleDelete });
 
     return (
         <div className="space-y-6">
@@ -451,7 +449,7 @@ function BrandsTab() {
     const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
     const paginatedItems = sorted.slice((page - 1) * pageSize, page * pageSize);
 
-    useMemo(() => { setPage(1); }, [search]);
+    useResetPageOnChange(setPage, [search]);
 
     function openCreate() {
         setEditing(null);
@@ -507,10 +505,7 @@ function BrandsTab() {
         }
     }
 
-    const columns = useMemo(
-        () => buildBrandColumns({ isDeleting: deleteMut.isPending, onEdit: openEdit, onDelete: handleDelete }),
-        [deleteMut.isPending],
-    );
+    const columns = buildBrandColumns({ isDeleting: deleteMut.isPending, onEdit: openEdit, onDelete: handleDelete });
 
     return (
         <div className="space-y-6">

@@ -31,6 +31,7 @@ import { ReceiveTransferDialog } from './receive-transfer-dialog';
 import { Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { DECIMAL_STEP, parseDecimal } from '@/lib/utils';
 import { getActiveTimeZone } from '@/lib/user-timezone';
@@ -195,6 +196,7 @@ export default function TransfersPage() {
     useCreateFromQuery(() => setDialogOpen(true)); // mobile quick-add → open New Transfer
     const [viewId, setViewId] = useState<string | null>(null);
     const [receiveId, setReceiveId] = useState<string | null>(null);
+    const [editId, setEditId] = useState<string | null>(null);
     // Inline create-and-link: which warehouse picker (source/destination) requested a quick-create.
     const [addWarehouseFor, setAddWarehouseFor] = useState<'from' | 'to' | null>(null);
 
@@ -234,7 +236,7 @@ export default function TransfersPage() {
     const paginatedItems = transfersPage?.items ?? [];
     const totalPages = Math.max(1, Math.ceil((transfersPage?.total ?? 0) / pageSize));
 
-    useMemo(() => { setPage(1); }, [search, statusFilter, range, pageSize]);
+    useResetPageOnChange(setPage, [search, statusFilter, range, pageSize]);
 
     const columns = useMemo(
         () => buildTransferColumns({ onView: (t) => setViewId(t.id), onEdit: (t) => setEditId(t.id) }),
@@ -256,8 +258,6 @@ export default function TransfersPage() {
     function closeDialog() {
         setDialogOpen(false);
     }
-
-    const [editId, setEditId] = useState<string | null>(null);
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();

@@ -25,6 +25,7 @@ import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { Minus, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { apiErrorMessage } from '@/lib/api/error-message';
@@ -316,13 +317,6 @@ export default function AdjustmentsPage() {
     const [bulkPickerOpen, setBulkPickerOpen] = useState(false);
     const [bulkItems, setBulkItems] = useState<BulkAdjustStockItem[]>([]);
     const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
-    // Mobile quick-add + "Adjust Stock" deep-links from the catalog drawer land here with
-    // ?create=1 (+ optional &sku=&name= to prefill the item).
-    useCreateFromQuery(() => {
-        const p = new URLSearchParams(window.location.search);
-        openModal(p.get('sku') ?? '', p.get('name') ?? '');
-    });
-
     const { canAny } = usePermissions();
     const canAdjust = canAny([P.ADJUSTMENTS_ADD, P.ADJUSTMENTS_MANAGE]);
 
@@ -343,7 +337,7 @@ export default function AdjustmentsPage() {
     const paginated = adjustmentsPage?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((adjustmentsPage?.total ?? 0) / pageSize));
 
-    useMemo(() => { setPage(1); }, [search, range, pageSize]);
+    useResetPageOnChange(setPage, [search, range, pageSize]);
 
     // Document preview (Print/Export) — streams inventory-api's GET /adjustments/document?
     // reference=… . An adjustment isn't its own document (one audit-trail row per item/warehouse
@@ -362,13 +356,20 @@ export default function AdjustmentsPage() {
             .catch(() => toast.error('Could not export stock adjustment. Please try again.'));
     }
 
-    const columns = useMemo(() => buildAdjustmentColumns({ onPrint: (a, format) => previewAdjustment(a, format) }), []);
+    const columns = buildAdjustmentColumns({ onPrint: (a, format) => previewAdjustment(a, format) });
 
     function openModal(sku = '', name = '') {
         setPrefillSku(sku);
         setPrefillName(name);
         setShowModal(true);
     }
+
+    // Mobile quick-add + "Adjust Stock" deep-links from the catalog drawer land here with
+    // ?create=1 (+ optional &sku=&name= to prefill the item).
+    useCreateFromQuery(() => {
+        const p = new URLSearchParams(window.location.search);
+        openModal(p.get('sku') ?? '', p.get('name') ?? '');
+    });
 
     return (
         <div className="p-6 space-y-6">

@@ -9,6 +9,7 @@ import { buildReservationColumns, STATUS_LABEL } from './reservation-columns';
 import { Filter, Package, Search } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 
 const STATUS_FILTERS = ['All', 'pending', 'confirmed', 'consumed', 'released'];
 
@@ -35,7 +36,7 @@ export default function ReservationsPage() {
     const paginatedItems = reservationsPage?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((reservationsPage?.total ?? 0) / pageSize));
 
-    useMemo(() => { setPage(1); }, [search, statusFilter, pageSize]);
+    useResetPageOnChange(setPage, [search, statusFilter, pageSize]);
 
     const columns = useMemo(() => buildReservationColumns(), []);
 

@@ -12,7 +12,8 @@ import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { buildUnitColumns, TYPE_LABELS, type Unit } from './unit-columns';
 import { Plus, Ruler, Search, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 
 interface UnitPayload {
@@ -157,7 +158,7 @@ export default function UnitsPage() {
     const totalPages = Math.max(1, Math.ceil((units?.length ?? 0) / pageSize));
     const paginatedItems = units?.slice((page - 1) * pageSize, page * pageSize) ?? [];
 
-    useMemo(() => { setPage(1); }, [search, pageSize]);
+    useResetPageOnChange(setPage, [search, pageSize]);
 
     function openCreate() {
         setEditing(null);
@@ -197,10 +198,7 @@ export default function UnitsPage() {
         });
     }
 
-    const columns = useMemo(
-        () => buildUnitColumns({ isDeleting: deleteMutation.isPending, onView: setViewUnit, onEdit: openEdit, onDelete: handleDelete }),
-        [deleteMutation.isPending],
-    );
+    const columns = buildUnitColumns({ isDeleting: deleteMutation.isPending, onView: setViewUnit, onEdit: openEdit, onDelete: handleDelete });
 
     return (
         <div className="p-6 space-y-6">

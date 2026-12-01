@@ -15,7 +15,8 @@ import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
 import { buildLotColumns, isExpired, isExpiringSoon } from './lot-columns';
 import { AlertTriangle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { DECIMAL_STEP, parseDecimal } from '@/lib/utils';
@@ -109,12 +110,9 @@ export default function LotsPage() {
     const paginatedItems = filtered?.slice((page - 1) * pageSize, page * pageSize) ?? [];
     const expiringSoonCount = lots?.filter((l) => isExpiringSoon(l.expiry_date)).length ?? 0;
 
-    useMemo(() => { setPage(1); }, [search, range, pageSize]);
+    useResetPageOnChange(setPage, [search, range, pageSize]);
 
-    const columns = useMemo(
-        () => buildLotColumns({ isDeleting: deleteLot.isPending, onEdit: openEdit, onDelete: handleDelete }),
-        [deleteLot.isPending],
-    );
+    const columns = buildLotColumns({ isDeleting: deleteLot.isPending, onEdit: openEdit, onDelete: handleDelete });
 
     function openCreate() {
         setEditing(null);

@@ -12,7 +12,8 @@ import { buildContractColumns, STATUS_VARIANT } from './contract-columns';
 import { type Contract, type ContractStatus } from '@/lib/api/contracts';
 import { FileSignature, Plus, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { apiErrorMessage } from '@/lib/api/error-message';
@@ -62,7 +63,7 @@ export default function ContractsPage() {
 
     const rows = data?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
-    useMemo(() => { setPage(1); }, [status, range, pageSize]);
+    useResetPageOnChange(setPage, [status, range, pageSize]);
 
     const nameOf = (id?: string | null) => suppliers.find((s) => s.id === id)?.name ?? '—';
     const isPending = create.isPending || update.isPending;
@@ -103,10 +104,7 @@ export default function ContractsPage() {
         terminate.mutate(c.id, { onSuccess: () => toast.success('Contract terminated'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) });
     }
 
-    const columns = useMemo(
-        () => buildContractColumns({ nameOf, canChange, onView: setViewing, onEdit: openEdit, onActivate: doActivate, onTerminate: doTerminate }),
-        [nameOf, canChange],
-    );
+    const columns = buildContractColumns({ nameOf, canChange, onView: setViewing, onEdit: openEdit, onActivate: doActivate, onTerminate: doTerminate });
 
     return (
         <div className="p-6 space-y-6">

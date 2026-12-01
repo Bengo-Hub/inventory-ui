@@ -13,7 +13,8 @@ import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
 import { buildGoodsReceiptColumns, STATUS_VARIANT } from './goods-receipt-columns';
 import { ClipboardCheck, Plus } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { usePermissions, P } from '@/hooks/usePermissions';
@@ -45,7 +46,7 @@ export default function GoodsReceiptsPage() {
 
     const rows = data?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
-    useMemo(() => { setPage(1); }, [status, range, pageSize]);
+    useResetPageOnChange(setPage, [status, range, pageSize]);
     const poNumberOf = (id: string) => (orders ?? []).find((o) => o.id === id)?.po_number ?? id.slice(0, 8);
 
     function handlePost(id: string) {
@@ -70,17 +71,14 @@ export default function GoodsReceiptsPage() {
             .catch(() => toast.error('Could not export goods receipt. Please try again.'));
     }
 
-    const columns = useMemo(
-        () => buildGoodsReceiptColumns({
-            canChange,
-            isPosting: post.isPending,
-            poNumberOf,
-            onView: (g) => setViewId(g.id),
-            onPost: (g) => handlePost(g.id),
-            onPrint: (g) => previewGRN(g),
-        }),
-        [canChange, post.isPending, orders],
-    );
+    const columns = buildGoodsReceiptColumns({
+        canChange,
+        isPosting: post.isPending,
+        poNumberOf,
+        onView: (g) => setViewId(g.id),
+        onPost: (g) => handlePost(g.id),
+        onPrint: (g) => previewGRN(g),
+    });
 
     return (
         <div className="p-6 space-y-6">

@@ -9,7 +9,8 @@ import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { buildSupplierColumns } from './supplier-columns';
 import { Plus, Search } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { apiErrorMessage } from '@/lib/api/error-message';
@@ -40,7 +41,7 @@ export default function SuppliersPage() {
     const paginatedItems = data?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
-    useMemo(() => { setPage(1); }, [search, pageSize]);
+    useResetPageOnChange(setPage, [search, pageSize]);
 
     function openCreate() {
         setEditing(null);
@@ -65,16 +66,13 @@ export default function SuppliersPage() {
         });
     }
 
-    const columns = useMemo(
-        () => buildSupplierColumns({
-            canChange,
-            canDelete,
-            isDeleting: deleteSupplier.isPending,
-            onEdit: openEdit,
-            onDelete: handleDelete,
-        }),
-        [canChange, canDelete, deleteSupplier.isPending],
-    );
+    const columns = buildSupplierColumns({
+        canChange,
+        canDelete,
+        isDeleting: deleteSupplier.isPending,
+        onEdit: openEdit,
+        onDelete: handleDelete,
+    });
 
     function handleSubmit(data: CreateSupplierInput) {
         if (editing) {

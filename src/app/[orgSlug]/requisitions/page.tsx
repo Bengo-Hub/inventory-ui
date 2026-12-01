@@ -14,7 +14,8 @@ import { DocFormatMenu, type DocFormat } from '@/components/inventory/DocFormatM
 import { downloadBlob } from '@/components/inventory/ExportDialogs';
 import { ClipboardList, Plus } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { useCreateFromQuery } from '@/hooks/useCreateFromQuery';
@@ -47,7 +48,7 @@ export default function RequisitionsPage() {
 
     const rows = data?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
-    useMemo(() => { setPage(1); }, [status, range, pageSize]);
+    useResetPageOnChange(setPage, [status, range, pageSize]);
 
     function act(label: string, p: Promise<unknown>) {
         p.then(() => toast.success(label)).catch(async (e) => toast.error(await apiErrorMessage(e, `Failed to ${label.toLowerCase()}`)));
@@ -90,7 +91,7 @@ export default function RequisitionsPage() {
         );
     }
 
-    const columns = useMemo(() => buildRequisitionColumns({ workflowActions }), [canChange]);
+    const columns = buildRequisitionColumns({ workflowActions });
 
     return (
         <div className="p-6 space-y-6">

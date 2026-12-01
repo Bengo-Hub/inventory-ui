@@ -23,6 +23,7 @@ import { AlertTriangle, BookOpen, FileSpreadsheet, History, Minus, Plus, Refresh
 import { StockExportDialog } from '@/components/inventory/ExportDialogs';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
@@ -502,7 +503,7 @@ export default function StockPage() {
     const eolSearchTerm = eolSearchBox.term;
     const [eolPage, setEolPage] = useState(1);
     const [eolPageSize, setEolPageSize] = useState(25);
-    useEffect(() => { setEolPage(1); }, [eolSearchTerm, eolPageSize]);
+    useResetPageOnChange(setEolPage, [eolSearchTerm, eolPageSize]);
     const { data: eolItems, isLoading: eolLoading, isFetching: eolFetching } = useItems(orgSlug, {
         status: 'eol',
         page: eolPage,
@@ -566,26 +567,23 @@ export default function StockPage() {
         },
     ] : [];
 
-    useMemo(() => { setPage(1); }, [search, statusFilter, categoryId, typeFilter, pageSize]);
+    useResetPageOnChange(setPage, [search, statusFilter, categoryId, typeFilter, pageSize]);
 
-    const stockColumns = useMemo(
-        () => buildStockColumns({
-            canAdjust,
-            canManageEOL,
-            onHistory: (item) => openHistory(item.sku),
-            onAdjust: (item) => openItem(item, 'adjust'),
-            onBreakdown: (item) => openItem(item, 'breakdown'),
-            onMarkEOL: (item) => setEolConfirm({ sku: item.sku, name: item.item_name, action: 'mark' }),
-        }),
-        [canAdjust, canManageEOL],
-    );
+    const stockColumns = buildStockColumns({
+        canAdjust,
+        canManageEOL,
+        onHistory: (item) => openHistory(item.sku),
+        onAdjust: (item) => openItem(item, 'adjust'),
+        onBreakdown: (item) => openItem(item, 'breakdown'),
+        onMarkEOL: (item) => setEolConfirm({ sku: item.sku, name: item.item_name, action: 'mark' }),
+    });
 
     const eolColumns = useMemo(
         () => buildEOLColumns({
             canManageEOL,
             onRestore: (it) => setEolConfirm({ sku: it.sku, name: it.name, action: 'restore' }),
         }),
-        [canManageEOL],
+        [canManageEOL, setEolConfirm],
     );
 
     return (
