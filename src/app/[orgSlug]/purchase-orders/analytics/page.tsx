@@ -9,7 +9,6 @@ import { buildSupplierPerformanceColumns } from './supplier-performance-columns'
 import { ArrowLeft, ClipboardList, DollarSign, RefreshCw, ShoppingCart, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 
@@ -32,7 +31,7 @@ export default function ProcurementAnalyticsPage() {
     const suppliers = suppliersPage?.data ?? [];
     const nameOf = (id: string) => suppliers.find((s) => s.id === id)?.name ?? id.slice(0, 8);
 
-    const columns = useMemo(() => buildSupplierPerformanceColumns({ nameOf }), [suppliers]);
+    const columns = buildSupplierPerformanceColumns({ nameOf });
 
     const byStatus = dash?.purchase_orders_by_status ?? {};
     const statusTotal = Object.values(byStatus).reduce((a, b) => a + b, 0) || 1;

@@ -87,15 +87,12 @@ export default function RFQDetailPage() {
         }),
         [rfq],
     );
-    const supplierColumns = useMemo(
-        () => buildRfqSupplierColumns({
-            canChange,
-            onQuote: openQuote,
-            onDecline: (resp) => decline.mutate(resp.id, { onSuccess: () => toast.success('Marked declined'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) }),
-            onRemove: (resp) => removeSupplier.mutate(resp.id, { onSuccess: () => toast.success('Removed'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) }),
-        }),
-        [canChange, decline, removeSupplier],
-    );
+    const supplierColumns = buildRfqSupplierColumns({
+        canChange,
+        onQuote: (resp) => openQuote(resp),
+        onDecline: (resp) => decline.mutate(resp.id, { onSuccess: () => toast.success('Marked declined'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) }),
+        onRemove: (resp) => removeSupplier.mutate(resp.id, { onSuccess: () => toast.success('Removed'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) }),
+    });
 
     if (isLoading || !rfq) {
         return <div className="p-6 text-muted-foreground">Loading RFQ...</div>;

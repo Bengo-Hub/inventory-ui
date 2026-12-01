@@ -3,7 +3,7 @@
 import { Button, Card, CardContent, CardHeader, Input } from '@/components/ui/base';
 import { DollarSign, Plus, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -120,15 +120,12 @@ export default function PricingProfilesPage() {
     });
   }
 
-  const columns = useMemo(
-    () => buildPricingProfileColumns({
-      isDeleting: deleteTier.isPending,
-      onGenerate: (t) => { setGenTier(t); setGenSource(t.is_default ? 'cost_margin' : 'default_tier'); },
-      onEdit: openEdit,
-      onDelete: handleDelete,
-    }),
-    [deleteTier.isPending],
-  );
+  const columns = buildPricingProfileColumns({
+    isDeleting: deleteTier.isPending,
+    onGenerate: (t) => { setGenTier(t); setGenSource(t.is_default ? 'cost_margin' : 'default_tier'); },
+    onEdit: openEdit,
+    onDelete: handleDelete,
+  });
 
   return (
     <div className="p-6 space-y-6">

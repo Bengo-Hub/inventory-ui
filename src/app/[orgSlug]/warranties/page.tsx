@@ -14,7 +14,8 @@ import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { buildWarrantyColumns, STATUS_VARIANT } from './warranty-columns';
 import { AlertTriangle, CheckCircle2, Plus, ScanLine, Search, ShieldCheck, ShieldX, X } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
@@ -93,7 +94,7 @@ export default function WarrantiesPage() {
     const filtered = useMemo(() => (tab ? all.filter((w) => w.status === tab) : all), [all, tab]);
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
     const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
-    useEffect(() => { setPage(1); }, [tab, search, pageSize]);
+    useResetPageOnChange(setPage, [tab, search, pageSize]);
 
     const isPending = create.isPending || update.isPending;
     const mutErr = async (e: unknown, msg: string) => toast.error(await apiErrorMessage(e, msg));
@@ -153,17 +154,14 @@ export default function WarrantiesPage() {
         </>
     );
 
-    const columns = useMemo(
-        () => buildWarrantyColumns({
-            canChange,
-            canDelete,
-            onView: setViewing,
-            onEdit: openEdit,
-            onDelete: (w) => setConfirming({ action: 'delete', w }),
-            rowExtra,
-        }),
-        [canChange, canDelete],
-    );
+    const columns = buildWarrantyColumns({
+        canChange,
+        canDelete,
+        onView: setViewing,
+        onEdit: openEdit,
+        onDelete: (w) => setConfirming({ action: 'delete', w }),
+        rowExtra,
+    });
 
     return (
         <SubscriptionGate feature="warranties">

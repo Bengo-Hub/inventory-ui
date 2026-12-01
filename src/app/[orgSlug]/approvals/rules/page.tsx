@@ -178,18 +178,15 @@ export default function ApprovalRulesPage() {
     const rows = rules ?? [];
     const saving = createRule.isPending || updateRule.isPending;
 
-    const columns = useMemo(
-        () => buildApprovalRuleColumns({
-            canChange,
-            canDelete,
-            moduleLabel: (m) => MODULE_LABEL[m] ?? m,
-            roleLabel,
-            band,
-            onEdit: startEdit,
-            onDelete: handleDelete,
-        }),
-        [canChange, canDelete, roleOptions],
-    );
+    const columns = buildApprovalRuleColumns({
+        canChange,
+        canDelete,
+        moduleLabel: (m) => MODULE_LABEL[m] ?? m,
+        roleLabel,
+        band,
+        onEdit: startEdit,
+        onDelete: handleDelete,
+    });
 
     return (
         <>

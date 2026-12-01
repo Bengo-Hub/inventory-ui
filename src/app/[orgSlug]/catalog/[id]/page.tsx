@@ -167,10 +167,7 @@ export default function ItemDetailPage() {
     );
   }
 
-  const pricingColumns = useMemo(
-    () => buildItemPricingColumns((outletId) => outlets?.find((o) => o.id === outletId)?.name, handleDeletePricing),
-    [outlets],
-  );
+  const pricingColumns = buildItemPricingColumns((outletId) => outlets?.find((o) => o.id === outletId)?.name, handleDeletePricing);
   const serialColumns = useMemo(() => buildSerialColumns(), []);
 
   if (isLoading) {

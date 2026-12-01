@@ -11,7 +11,7 @@ import { buildAssetCategoryColumns } from './asset-category-columns';
 import { ArrowLeft, FolderTree, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { apiErrorMessage } from '@/lib/api/error-message';
@@ -84,10 +84,7 @@ export default function AssetCategoriesPage() {
     const nameOf = (id?: string | null) => categories?.find((c) => c.id === id)?.name ?? '—';
     const isPending = createCat.isPending || updateCat.isPending;
 
-    const columns = useMemo(
-        () => buildAssetCategoryColumns({ canChange, canDelete, nameOf, onEdit: openEdit, onDelete: handleDelete }),
-        [canChange, canDelete, categories],
-    );
+    const columns = buildAssetCategoryColumns({ canChange, canDelete, nameOf, onEdit: openEdit, onDelete: handleDelete });
 
     return (
         <div className="p-6 space-y-6">

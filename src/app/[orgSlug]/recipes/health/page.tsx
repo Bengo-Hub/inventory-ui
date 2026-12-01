@@ -150,7 +150,7 @@ export default function RecipeHealthPage() {
         </div>
       ),
     },
-  ], [orgSlug, canChange]);
+  ], [orgSlug, canChange, setConfirm]);
 
   const bulkActions: BulkAction[] = canChange
     ? [

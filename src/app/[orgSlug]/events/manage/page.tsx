@@ -11,7 +11,7 @@ import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
 import { buildEventColumns, availableSeats } from './event-columns';
 import { Ticket } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 
@@ -123,17 +123,14 @@ export default function ManageEventsPage() {
         });
     }
 
-    const columns = useMemo(
-        () => buildEventColumns({
-            isUpdatingCapacity: updateCapacity.isPending,
-            onCopyLink: (event) => copyEventLink(orgSlug, event.id),
-            onSell: setSellEvent,
-            onEdit: setEditEvent,
-            onMarkFull: handleMarkFull,
-            onCancel: setCancelTarget,
-        }),
-        [orgSlug, updateCapacity.isPending],
-    );
+    const columns = buildEventColumns({
+        isUpdatingCapacity: updateCapacity.isPending,
+        onCopyLink: (event) => copyEventLink(orgSlug, event.id),
+        onSell: setSellEvent,
+        onEdit: setEditEvent,
+        onMarkFull: handleMarkFull,
+        onCancel: setCancelTarget,
+    });
 
     return (
         <div className="p-6 space-y-6">

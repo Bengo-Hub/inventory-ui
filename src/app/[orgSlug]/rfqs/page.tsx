@@ -14,7 +14,7 @@ import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
 import { buildRfqColumns, STATUS_VARIANT } from './rfq-columns';
 import { FileQuestion, Minus, Plus, Search, X } from 'lucide-react';
 import { useRouter, useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { DECIMAL_STEP, parseDecimal } from '@/lib/utils';
@@ -86,18 +86,15 @@ export default function RFQListPage() {
             .catch(() => toast.error('Could not export RFQ. Please try again.'));
     }
 
-    const columns = useMemo(
-        () => buildRfqColumns({
-            canChange,
-            canDelete,
-            isDeleting: deleteRFQ.isPending,
-            onView: (rfq) => setViewId(rfq.id),
-            onOpen: (rfq) => router.push(`/${orgSlug}/rfqs/${rfq.id}`),
-            onDelete: handleDelete,
-            onPrint: (rfq) => previewRfq(rfq),
-        }),
-        [canChange, canDelete, deleteRFQ.isPending, orgSlug, router],
-    );
+    const columns = buildRfqColumns({
+        canChange,
+        canDelete,
+        isDeleting: deleteRFQ.isPending,
+        onView: (rfq) => setViewId(rfq.id),
+        onOpen: (rfq) => router.push(`/${orgSlug}/rfqs/${rfq.id}`),
+        onDelete: handleDelete,
+        onPrint: (rfq) => previewRfq(rfq),
+    });
 
     function resetForm() {
         setTitle('');

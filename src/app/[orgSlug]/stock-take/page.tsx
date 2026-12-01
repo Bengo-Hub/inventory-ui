@@ -366,7 +366,7 @@ export default function StockTakePage() {
             .catch(() => toast.error('Could not export stock count. Please try again.'));
     }
 
-    const columns = useMemo(() => buildStockTakeColumns({ whName, onPrint: (c, format) => previewCount(c, format) }), [whName]);
+    const columns = buildStockTakeColumns({ whName, onPrint: (c, format) => previewCount(c, format) });
 
     function openCount(id: string) {
         router.push(`/${orgSlug}/stock-take/${id}`);
