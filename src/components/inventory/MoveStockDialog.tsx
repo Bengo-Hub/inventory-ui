@@ -263,10 +263,10 @@ export function MoveStockDialog({ orgSlug, items, onClose, onDone }: MoveStockDi
                     className="h-4 w-4 mt-0.5"
                   />
                   <span className="text-sm">
-                    <span className="font-medium">Move stock to the outlet(s) I'm adding</span>
+                    <span className="font-medium">Move stock to the outlet(s) I&apos;m adding</span>
                     <span className="block text-[11px] text-muted-foreground mt-0.5">
-                      Carries the unchecked outlets' stock into whichever outlet(s) you check.
-                      Needs at least one new outlet checked — otherwise there's nowhere for it to go.
+                      Carries the unchecked outlets&apos; stock into whichever outlet(s) you check.
+                      Needs at least one new outlet checked — otherwise there&apos;s nowhere for it to go.
                     </span>
                     {removalMode === 'move' && !hasMoveDestination && (
                       <span className="block text-[11px] text-destructive mt-1">

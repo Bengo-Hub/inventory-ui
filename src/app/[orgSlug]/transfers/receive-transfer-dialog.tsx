@@ -83,7 +83,7 @@ export function ReceiveTransferDialog({ orgSlug, transferId, onClose }: { orgSlu
                     <CardContent className="overflow-y-auto flex-1 space-y-4">
                         {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
                         {!isLoading && transfer && !canReceive && (
-                            <p className="text-sm text-destructive">This transfer is {transfer.status.replace('_', ' ')} — it can't be received.</p>
+                            <p className="text-sm text-destructive">This transfer is {transfer.status.replace('_', ' ')} — it can&apos;t be received.</p>
                         )}
                         {!isLoading && transfer && canReceive && (
                             <>

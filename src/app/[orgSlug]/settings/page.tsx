@@ -900,7 +900,7 @@ function DocumentSequenceRow({ orgSlug, seq }: { orgSlug: string; seq: DocumentS
       </div>
       {isItemSku && format === 'prefixed' && (
         <p className="text-xs text-muted-foreground">
-          New SKUs will use the category+type-coded format instead (e.g. <span className="font-mono">GEN-GDS-001</span>) — the prefix below just switches this on, it isn't part of the generated code itself.
+          New SKUs will use the category+type-coded format instead (e.g. <span className="font-mono">GEN-GDS-001</span>) — the prefix below just switches this on, it isn&apos;t part of the generated code itself.
         </p>
       )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

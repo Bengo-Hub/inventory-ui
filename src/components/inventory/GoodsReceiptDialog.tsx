@@ -324,7 +324,7 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
                                                         Current cost {p.currentCost.toFixed(2)} · this receipt {p.receiptCost.toFixed(2)}.{' '}
                                                         {p.method === 'wavg'
                                                           ? <>Average cost becomes <span className="font-semibold text-foreground">{p.resultingCost.toFixed(2)}</span>, used for every unit sold from now on (the receipt keeps its own cost on record).</>
-                                                          : <>Stock already on hand keeps selling at its own cost; this receipt's units cost {p.receiptCost.toFixed(2)} when they sell ({p.method.toUpperCase()}).</>}
+                                                          : <>Stock already on hand keeps selling at its own cost; this receipt&apos;s units cost {p.receiptCost.toFixed(2)} when they sell ({p.method.toUpperCase()}).</>}
                                                         {p.marginPct !== undefined && (
                                                           <span className={p.marginPct < 0 ? 'ml-1 text-destructive' : 'ml-1'}>
                                                             Margin at {p.sellingPrice!.toFixed(2)}: {p.marginPct.toFixed(1)}%.
