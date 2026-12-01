@@ -15,6 +15,9 @@ export interface POLineItem {
   total_cost: number;
   unit_id?: string;
   unit?: string; // unit abbreviation, e.g. "kg"
+  /** The item's stock unit and how many of it one ordered unit holds (1 kg = 1000 g). */
+  stock_unit?: string;
+  stock_units_per_unit?: number;
   /** Selling-price adjustment decided at order time — carried through to (and still editable
    * on) the goods receipt, applied only once this line is actually received. */
   new_selling_price?: number;
@@ -99,6 +102,9 @@ export interface CreatePOInput {
     new_selling_price?: number;
     price_scope?: 'all_stock' | 'new_stock_only';
   }[];
+  /** Accepts the price guard's warnings (409 PRICE_GUARD_CONFIRM); a reason is required with it. */
+  confirm_price_deviation?: boolean;
+  price_deviation_reason?: string;
 }
 
 export interface POListParams {

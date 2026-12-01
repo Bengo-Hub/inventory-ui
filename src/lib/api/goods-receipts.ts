@@ -70,6 +70,9 @@ export interface CreateGRNInput {
   received_date?: string;
   notes?: string;
   lines: CreateGRNLineInput[];
+  /** Accepts the price guard's warnings (409 PRICE_GUARD_CONFIRM); a reason is required with it. */
+  confirm_price_deviation?: boolean;
+  price_deviation_reason?: string;
 }
 
 export interface GRNListParams { status?: GRNStatus; purchase_order_id?: string; from?: string; to?: string; page?: number; limit?: number; }
