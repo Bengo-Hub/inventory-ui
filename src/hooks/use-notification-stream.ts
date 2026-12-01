@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { useAuthStore } from '@/store/auth';
@@ -65,70 +65,72 @@ export function useNotificationStream({ tenantID, outletID, onMessage }: UseNoti
   const attemptRef = useRef(0);
   const unmountedRef = useRef(false);
 
-  const connect = useCallback(() => {
-    if (unmountedRef.current || !tenantID) return;
-    if (typeof WebSocket === 'undefined') return;
-
-    // https→wss, http→ws. Auth header can't be set on a browser WS, so the access token rides
-    // as a query param (inventory-api promotes it server-side, same as pos-api's equivalent).
-    const wsBase = API_BASE.replace(/^http/, 'ws');
-    const params = new URLSearchParams();
-    const token = apiClient.getAccessToken();
-    if (token) params.set('access_token', token);
-    // Auth header can't be set on a browser WS either, so outlet scoping rides as a query param
-    // too — the server's usual X-Outlet-ID header path never reaches a WS handshake.
-    if (outletID) params.set('outlet_id', outletID);
-    const qs = params.toString();
-    const url = `${wsBase}/api/v1/${tenantID}/inventory/notifications/stream${qs ? `?${qs}` : ''}`;
-
-    const ws = new WebSocket(url);
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      attemptRef.current = 0;
-      pingTimer.current = setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'ping' }));
-        }
-      }, PING_INTERVAL_MS);
-    };
-
-    ws.onmessage = (event) => {
-      let msg: NotificationStreamMessage;
-      try {
-        msg = JSON.parse(event.data as string) as NotificationStreamMessage;
-      } catch {
-        return;
-      }
-
-      if (msg.type === 'stock_changed') {
-        qc.invalidateQueries({ queryKey: ['stock'] });
-      }
-
-      if (msg.type === 'entitlements_changed') {
-        // Re-arm useSubscription's fetch effect (it's guarded by "already have a value, skip" —
-        // see hooks/use-subscription.ts — so flipping this back to undefined is what makes it
-        // actually re-fetch) instead of trusting anything from the push payload itself.
-        useAuthStore.getState().setSubscriptionInfo(undefined as any);
-      }
-
-      onMessage?.(msg);
-    };
-
-    ws.onerror = () => {
-      // onclose handles reconnect
-    };
-
-    ws.onclose = () => {
-      if (pingTimer.current) clearInterval(pingTimer.current);
-      if (unmountedRef.current) return;
-      const delay = Math.min(RECONNECT_BASE_MS * 2 ** attemptRef.current, RECONNECT_MAX_MS);
-      attemptRef.current += 1;
-      reconnectTimer.current = setTimeout(connect, delay);
-    };
-  }, [tenantID, outletID, onMessage, qc]);
-
   useEffect(() => {
+    // Declared inside the effect, so the reconnect timer can call it by name; the effect re-runs
+    // (closing the old socket) whenever the tenant, outlet or handler changes.
+    function connect() {
+      if (unmountedRef.current || !tenantID) return;
+      if (typeof WebSocket === 'undefined') return;
+
+      // https→wss, http→ws. Auth header can't be set on a browser WS, so the access token rides
+      // as a query param (inventory-api promotes it server-side, same as pos-api's equivalent).
+      const wsBase = API_BASE.replace(/^http/, 'ws');
+      const params = new URLSearchParams();
+      const token = apiClient.getAccessToken();
+      if (token) params.set('access_token', token);
+      // Auth header can't be set on a browser WS either, so outlet scoping rides as a query param
+      // too — the server's usual X-Outlet-ID header path never reaches a WS handshake.
+      if (outletID) params.set('outlet_id', outletID);
+      const qs = params.toString();
+      const url = `${wsBase}/api/v1/${tenantID}/inventory/notifications/stream${qs ? `?${qs}` : ''}`;
+
+      const ws = new WebSocket(url);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        attemptRef.current = 0;
+        pingTimer.current = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping' }));
+          }
+        }, PING_INTERVAL_MS);
+      };
+
+      ws.onmessage = (event) => {
+        let msg: NotificationStreamMessage;
+        try {
+          msg = JSON.parse(event.data as string) as NotificationStreamMessage;
+        } catch {
+          return;
+        }
+
+        if (msg.type === 'stock_changed') {
+          qc.invalidateQueries({ queryKey: ['stock'] });
+        }
+
+        if (msg.type === 'entitlements_changed') {
+          // Re-arm useSubscription's fetch effect (it's guarded by "already have a value, skip" —
+          // see hooks/use-subscription.ts — so flipping this back to undefined is what makes it
+          // actually re-fetch) instead of trusting anything from the push payload itself.
+          useAuthStore.getState().setSubscriptionInfo(undefined as any);
+        }
+
+        onMessage?.(msg);
+      };
+
+      ws.onerror = () => {
+        // onclose handles reconnect
+      };
+
+      ws.onclose = () => {
+        if (pingTimer.current) clearInterval(pingTimer.current);
+        if (unmountedRef.current) return;
+        const delay = Math.min(RECONNECT_BASE_MS * 2 ** attemptRef.current, RECONNECT_MAX_MS);
+        attemptRef.current += 1;
+        reconnectTimer.current = setTimeout(connect, delay);
+      };
+    }
+
     unmountedRef.current = false;
     connect();
     return () => {
@@ -137,5 +139,5 @@ export function useNotificationStream({ tenantID, outletID, onMessage }: UseNoti
       if (pingTimer.current) clearInterval(pingTimer.current);
       wsRef.current?.close(1000, 'component unmounted');
     };
-  }, [connect]);
+  }, [tenantID, outletID, onMessage, qc]);
 }
