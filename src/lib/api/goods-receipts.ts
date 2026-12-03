@@ -35,6 +35,52 @@ export interface GoodsReceipt {
   /** Resolved display name for received_by — who received this stock. */
   received_by_name?: string;
   lines?: GRNLine[];
+  /** The supplier payment recorded on receipt (Settle now), if any. */
+  settlement?: GRNSettlementInput;
+}
+
+/**
+ * "Settle now": the supplier was paid when the goods arrived. amount set = the amount paid, spread
+ * over the received lines by their cost; otherwise paid_lines lists the lines paid in full (PO line
+ * ids). Treasury records it against the receipt's bill through its normal bill payment.
+ */
+export interface GRNSettlementInput {
+  /** Treasury account the money left from (cash, bank or mobile money). */
+  account_id: string;
+  /** cash | mpesa_manual | bank_transfer | bank | cheque | ... */
+  method: string;
+  /** M-PESA code or bank reference; required for mpesa_manual and bank payments, never reused. */
+  reference?: string;
+  amount?: number;
+  paid_lines?: string[];
+}
+
+/** A treasury account a supplier can be paid from on receipt. */
+export interface SettlementAccount {
+  id: string;
+  account_type: 'cash' | 'bank' | 'mobile_money';
+  account_name: string;
+  bank_name?: string;
+  account_number?: string;
+  currency: string;
+  default_payment_methods?: string[];
+}
+
+export interface SettlementAccountsResponse {
+  data: SettlementAccount[];
+  auto_settle_on_receipt: boolean;
+  default_account_id?: string;
+  default_method?: string;
+}
+
+/** The supplier bill treasury raised for a receipt. settle_error: why a payment did not go through. */
+export interface GoodsReceiptBill {
+  bill_id: string;
+  bill_number: string;
+  status: string;
+  total_amount: string | number;
+  amount_paid: string | number;
+  settle_error?: string;
 }
 
 export interface CreateGRNLineInput {
@@ -73,6 +119,8 @@ export interface CreateGRNInput {
   /** Accepts the price guard's warnings (409 PRICE_GUARD_CONFIRM); a reason is required with it. */
   confirm_price_deviation?: boolean;
   price_deviation_reason?: string;
+  /** Paid on receipt; only accepted while the tenant's auto-settle setting is on. */
+  settlement?: GRNSettlementInput;
 }
 
 export interface GRNListParams { status?: GRNStatus; purchase_order_id?: string; from?: string; to?: string; page?: number; limit?: number; }
@@ -101,6 +149,10 @@ export const goodsReceiptsApi = {
   post: (org: string, id: string) => apiClient.post<GoodsReceipt>(`${base(org)}/${id}/post`, {}),
   /** Cancels a draft receipt (a duplicate, or one that will not be posted). Posted receipts cannot be cancelled. */
   cancel: (org: string, id: string) => apiClient.post<GoodsReceipt>(`${base(org)}/${id}/cancel`, {}),
+  /** The supplier bill for this receipt (null until treasury has billed it). */
+  bill: (org: string, id: string) => apiClient.get<{ bill: GoodsReceiptBill | null }>(`${base(org)}/${id}/bill`),
+  /** Treasury accounts a supplier can be paid from on receipt, with the tenant's auto-settle setting. */
+  settlementAccounts: (org: string) => apiClient.get<SettlementAccountsResponse>(`/api/v1/${org}/inventory/settlement-accounts`),
   match: (org: string, poId: string, invoicedQty?: number, invoiceTotal?: number): Promise<MatchResult> =>
     apiClient.get<MatchResult>(`${poBase(org)}/${poId}/match`, { invoiced_qty: invoicedQty, invoice_total: invoiceTotal }),
 };

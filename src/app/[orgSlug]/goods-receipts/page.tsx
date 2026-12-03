@@ -6,7 +6,8 @@ import { DetailDrawer } from '@/components/inventory/DetailDrawer';
 import { DocFormatMenu, type DocFormat } from '@/components/inventory/DocFormatMenu';
 import { downloadBlob } from '@/components/inventory/ExportDialogs';
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker';
-import { useGoodsReceipts, useGoodsReceipt, usePostGoodsReceipt, useCancelGoodsReceipt } from '@/hooks/useGoodsReceipts';
+import { useGoodsReceipts, useGoodsReceipt, usePostGoodsReceipt, useCancelGoodsReceipt, useGoodsReceiptBill } from '@/hooks/useGoodsReceipts';
+import { SETTLEMENT_METHODS } from '@/lib/receipt-settlement';
 import { usePurchaseOrders } from '@/hooks/usePurchaseOrders';
 import { type GRNStatus } from '@/lib/api/goods-receipts';
 import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
@@ -39,6 +40,10 @@ export default function GoodsReceiptsPage() {
     const { data: ordersPage } = usePurchaseOrders(org, { limit: 100 });
     const orders = ordersPage?.data;
     const { data: viewGRN } = useGoodsReceipt(org, viewId ?? '');
+    // The supplier bill treasury raised for a posted receipt: what was paid, and settle_error when
+    // a payment recorded on receipt did not go through (the bill then stays open in treasury).
+    const { data: billResp, isError: billError } = useGoodsReceiptBill(org, viewId ?? '', viewGRN?.status === 'posted');
+    const viewBill = billResp?.bill ?? null;
 
     const { canAny } = usePermissions();
     const canAdd = canAny([P.PURCHASES_ADD, P.PURCHASES_MANAGE]);
@@ -158,6 +163,43 @@ export default function GoodsReceiptsPage() {
                     </>
                 )}
             >
+                {viewGRN && (viewGRN.settlement || viewGRN.status === 'posted') && (
+                    <div className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
+                        <h3 className="text-sm font-semibold">Supplier payment</h3>
+                        {viewGRN.settlement ? (
+                            <p className="text-xs text-muted-foreground">
+                                Paid on receipt by {SETTLEMENT_METHODS.find((m) => m.value === viewGRN.settlement?.method)?.label ?? viewGRN.settlement.method}
+                                {viewGRN.settlement.reference ? ` (ref ${viewGRN.settlement.reference})` : ''}
+                                {viewGRN.settlement.amount != null
+                                    ? `: ${viewGRN.settlement.amount.toFixed(2)}, spread over the lines by cost`
+                                    : `: ${viewGRN.settlement.paid_lines?.length ?? 0} line(s) paid in full`}
+                                {viewGRN.status === 'draft' ? '. Recorded against the supplier bill when this receipt posts.' : '.'}
+                            </p>
+                        ) : (
+                            <p className="text-xs text-muted-foreground">Not paid on receipt.</p>
+                        )}
+                        {viewGRN.status === 'posted' && (
+                            billError ? (
+                                <p className="text-xs text-muted-foreground">The supplier bill could not be loaded from treasury.</p>
+                            ) : viewBill ? (
+                                <>
+                                    <p className="text-xs">
+                                        Bill <span className="font-medium">{viewBill.bill_number}</span>:{' '}
+                                        <Badge variant={viewBill.status === 'paid' ? 'success' : viewBill.status === 'partial' ? 'warning' : 'outline'}>{viewBill.status}</Badge>{' '}
+                                        <span className="tabular-nums">{Number(viewBill.amount_paid || 0).toFixed(2)} paid of {Number(viewBill.total_amount || 0).toFixed(2)}</span>
+                                    </p>
+                                    {viewBill.settle_error && (
+                                        <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
+                                            {viewBill.settle_error}. The bill is still open: pay it from Treasury, Bills.
+                                        </p>
+                                    )}
+                                </>
+                            ) : (
+                                <p className="text-xs text-muted-foreground">Treasury has not raised the supplier bill yet.</p>
+                            )
+                        )}
+                    </div>
+                )}
                 {viewGRN && (viewGRN.lines?.length ?? 0) > 0 && (
                     <div className="space-y-2">
                         <h3 className="text-sm font-semibold">Received Lines</h3>

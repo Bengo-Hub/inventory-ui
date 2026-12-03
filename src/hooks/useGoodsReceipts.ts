@@ -24,6 +24,28 @@ export function useGoodsReceipt(org: string, id: string) {
   });
 }
 
+/** The supplier bill for a posted receipt, with settle_error when a payment on receipt failed. */
+export function useGoodsReceiptBill(org: string, id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [KEY, org, id, 'bill'],
+    queryFn: () => goodsReceiptsApi.bill(org, id),
+    enabled: !!org && !!id && enabled,
+    staleTime: 15_000,
+    retry: 1,
+  });
+}
+
+/** Treasury accounts a supplier can be paid from on receipt, plus the tenant's auto-settle setting. */
+export function useSettlementAccounts(org: string, enabled = true) {
+  return useQuery({
+    queryKey: ['settlement-accounts', org],
+    queryFn: () => goodsReceiptsApi.settlementAccounts(org),
+    enabled: !!org && enabled,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+}
+
 export function useCreateGoodsReceipt(org: string, poId: string) {
   const qc = useQueryClient();
   return useMutation({

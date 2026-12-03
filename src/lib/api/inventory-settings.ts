@@ -60,7 +60,22 @@ export interface InventorySettings {
   /** Set on the save that changed default_tax_code: the background job applying it to every item. */
   tax_code_job?: { job_id?: string; code: string; items: number };
   label_print_defaults?: LabelPrintDefaults;
+  /** Open tenant settings bag (price_guard, tot_ml, receipt_settlement, ...). */
+  settings?: InventorySettingsBag;
   updated_at: string;
+}
+
+/** Pay suppliers on receipt. Off by default. */
+export interface ReceiptSettlementSetting {
+  auto_settle_on_receipt?: boolean;
+  /** Treasury account preselected in the goods receipt dialog. */
+  default_account_id?: string;
+  default_method?: string;
+}
+
+export interface InventorySettingsBag {
+  receipt_settlement?: ReceiptSettlementSetting;
+  [key: string]: unknown;
 }
 
 export interface UpdateInventorySettingsInput {
@@ -90,6 +105,8 @@ export interface UpdateInventorySettingsInput {
   prices_inclusive_of_tax?: boolean;
   default_tax_code?: string;
   label_print_defaults?: LabelPrintDefaults;
+  /** Merged into the stored settings bag key by key; a key set to null is removed. */
+  settings?: { [key: string]: unknown };
 }
 
 export interface UpdateInventoryModulesInput {

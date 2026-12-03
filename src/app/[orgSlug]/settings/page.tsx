@@ -45,7 +45,10 @@ import {
   ShieldCheck,
   Truck,
   Usb,
+  Wallet,
 } from 'lucide-react';
+import { useSettlementAccounts } from '@/hooks/useGoodsReceipts';
+import { SETTLEMENT_METHODS } from '@/lib/receipt-settlement';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -553,7 +556,129 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <ReceiptSettlementCard orgSlug={orgSlug} canEdit={canEdit} />
     </div>
+  );
+}
+
+// Pay suppliers on receipt. Saved as the receipt_settlement key of the settings bag; the bag is
+// merged key by key on the server, so the whole object is sent each time.
+function ReceiptSettlementCard({ orgSlug, canEdit }: { orgSlug: string; canEdit: boolean }) {
+  const { data: settings } = useInventorySettings(orgSlug);
+  const update = useUpdateInventorySettings(orgSlug);
+  const { hasFeature } = useSubscription();
+  const [form, setForm] = useState({ autoSettle: false, accountId: '', method: '' });
+
+  const [synced, setSynced] = useState<typeof settings>(undefined);
+  if (settings && settings !== synced) {
+    setSynced(settings);
+    const rs = settings.settings?.receipt_settlement;
+    setForm({
+      autoSettle: !!rs?.auto_settle_on_receipt,
+      accountId: rs?.default_account_id ?? '',
+      method: rs?.default_method ?? '',
+    });
+  }
+
+  // Treasury accounts are only needed once the feature is on (or about to be).
+  const { data: accountsResp, isLoading: accountsLoading, isError: accountsError } = useSettlementAccounts(orgSlug, form.autoSettle);
+  const accounts = accountsResp?.data ?? [];
+  const savedAccountMissing = !!form.accountId && !accountsLoading && !accountsError && !accounts.some((a) => a.id === form.accountId);
+
+  const handleSave = () => {
+    update.mutate({
+      settings: {
+        receipt_settlement: {
+          ...(settings?.settings?.receipt_settlement ?? {}),
+          auto_settle_on_receipt: form.autoSettle,
+          default_account_id: form.accountId,
+          default_method: form.method,
+        },
+      },
+    });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Wallet className="h-4 w-4 text-primary" />
+          <span className="font-bold text-sm">Pay suppliers on receipt</span>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <GatedRow feature="receipt_auto_settle">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-accent/10 border border-border">
+            <div>
+              <h4 className="text-sm font-bold">Auto-settle on goods receipt</h4>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                The goods receipt dialog offers Settle now, and the supplier bill is paid in treasury when the receipt posts.
+              </p>
+            </div>
+            {/* Fail closed: turning it on needs the plan feature; turning it off never does. */}
+            <Toggle
+              checked={form.autoSettle}
+              onChange={(v) => setForm((f) => ({ ...f, autoSettle: v }))}
+              disabled={!canEdit || (!form.autoSettle && !hasFeature('receipt_auto_settle'))}
+            />
+          </div>
+        </GatedRow>
+
+        {form.autoSettle && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className={labelClass}>Default account</label>
+              <select
+                value={form.accountId}
+                onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value }))}
+                disabled={!canEdit}
+                className={inputClass}
+              >
+                <option value="">{accountsLoading ? 'Loading accounts…' : 'First cash account'}</option>
+                {savedAccountMissing && <option value={form.accountId}>Saved account (no longer in treasury)</option>}
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.account_name}{a.account_type === 'cash' ? ' (cash)' : a.account_type === 'mobile_money' ? ' (mobile money)' : a.bank_name ? ` (${a.bank_name})` : ' (bank)'}
+                  </option>
+                ))}
+              </select>
+              {accountsError && <p className="text-xs text-destructive">Could not load the payment accounts from treasury.</p>}
+              {!accountsLoading && !accountsError && accounts.length === 0 && (
+                <p className="text-xs text-amber-600">No cash, bank or mobile money account in treasury yet. Add one under Treasury, Accounts.</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <label className={labelClass}>Default method</label>
+              <select
+                value={form.method}
+                onChange={(e) => setForm((f) => ({ ...f, method: e.target.value }))}
+                disabled={!canEdit}
+                className={inputClass}
+              >
+                <option value="">Cash</option>
+                {SETTLEMENT_METHODS.filter((m) => m.value !== 'cash').map((m) => (
+                  <option key={m.value} value={m.value}>{m.label}</option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">Payments recorded by hand only. Each receipt can still change both.</p>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-3">
+          {!canEdit && (
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Lock className="h-3 w-3" /> View only
+            </p>
+          )}
+          <Button onClick={handleSave} disabled={!canEdit || !settings || update.isPending} className="gap-2 px-8 shadow-lg shadow-primary/10">
+            {update.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {update.isPending ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

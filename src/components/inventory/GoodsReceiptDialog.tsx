@@ -15,6 +15,11 @@ import { type CreateGRNInput, type CreateGRNLineInput } from '@/lib/api/goods-re
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { priceGuardFromError, type PriceGuardResponse } from '@/lib/price-guard';
 import { PriceGuardDialog } from '@/components/inventory/PriceGuardDialog';
+import {
+    ReceiptSettlementSection, initialSettleState, settlementInputFrom, useAutoSettleOn,
+    type SettleState, type SettlementLine,
+} from '@/components/inventory/ReceiptSettlementSection';
+import { receiptLineGross } from '@/lib/receipt-settlement';
 import { DECIMAL_STEP, localDateInput, parseDecimal } from '@/lib/utils';
 import { DollarSign, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -62,6 +67,9 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
     // The price guard's answer to the last save, and the payload to resend once the user confirms.
     const [guard, setGuard] = useState<PriceGuardResponse | null>(null);
     const [pendingReceipt, setPendingReceipt] = useState<CreateGRNInput | null>(null);
+    // Pay on receipt ("Settle now"), offered while the tenant's auto-settle setting is on.
+    const [settle, setSettle] = useState<SettleState>(initialSettleState);
+    const autoSettleOn = useAutoSettleOn(org);
 
     // Dropdown of open POs to receive against — pull the max page size rather than paginating.
     const { data: ordersPage } = usePurchaseOrders(org, { limit: 100 });
@@ -151,7 +159,26 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
 
     // Outstanding excludes the part already closed as never coming.
     const outstanding = (lineQty: number, recvd: number, closed?: number) => Math.max(0, lineQty - (recvd || 0) - (closed || 0));
-    const resetLines = () => { setCloseRest({}); setReceived({}); setRejected({}); setReason({}); setSerials({}); setLotNumber({}); setExpiryDate({}); setUnitCost({}); setNewPrice({}); setPriceScope({}); };
+    const resetLines = () => {
+        setCloseRest({}); setReceived({}); setRejected({}); setReason({}); setSerials({}); setLotNumber({}); setExpiryDate({}); setUnitCost({}); setNewPrice({}); setPriceScope({});
+        // A new order starts with every line paid again; the account and method carry over.
+        setSettle((s) => ({ ...initialSettleState(), accountId: s.accountId, method: s.method }));
+    };
+
+    // The received lines as the supplier bill will carry them: accepted quantity at the order
+    // price, VAT added when the price is without it. Drives the "Settle now" preview.
+    const settlementLines = useMemo<SettlementLine[]>(() => (po?.line_items ?? []).flatMap((l) => {
+        const out = outstanding(l.quantity, l.received_qty, l.closed_qty);
+        const rec = received[l.id] !== undefined ? parseDecimal(received[l.id]) : out;
+        const rej = rejected[l.id] !== undefined ? parseDecimal(rejected[l.id]) : 0;
+        const acc = Math.max(0, rec - rej);
+        if (!(acc > 0)) return [];
+        return [{
+            key: l.id,
+            label: `${l.item_name ?? l.item_sku ?? l.item_id.slice(0, 8)} × ${acc}${l.unit ? ` ${l.unit}` : ''}`,
+            gross: receiptLineGross(acc, l.unit_cost, l.tax_code ? l.tax_rate : undefined, l.price_includes_tax),
+        }];
+    }), [po?.line_items, received, rejected]);
     const parseSerials = (raw: string | undefined) =>
         (raw ?? '').split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
 
@@ -194,17 +221,26 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
         if (invalid) { toast.error('Rejected quantity cannot exceed received quantity'); return; }
         if (lines.length === 0) { toast.error('Enter a received quantity, or close a line that will not be delivered'); return; }
         if (receivingWarehouse.unresolved) { toast.error('Select the receiving warehouse before posting'); return; }
+        const settlement = settlementInputFrom(settle, settlementLines, autoSettleOn);
+        if (settlement.error) { toast.error(settlement.error); return; }
         send({
             warehouse_id: receivingWarehouse.warehouseId || undefined,
             received_date: adjustmentDateParam(receivedDate),
             notes: notes.trim() || undefined,
             lines,
+            settlement: settlement.input,
         });
     }
 
     function send(payload: CreateGRNInput) {
         create.mutate(payload, {
-            onSuccess: () => { setGuard(null); setPendingReceipt(null); toast.success('Goods receipt created (draft) — post it to update stock'); onCreated(); },
+            onSuccess: () => {
+                setGuard(null); setPendingReceipt(null);
+                toast.success(payload.settlement
+                    ? 'Goods receipt created (draft). Post it to update stock; the supplier payment is recorded when it posts'
+                    : 'Goods receipt created (draft) — post it to update stock');
+                onCreated();
+            },
             onError: async (e) => {
                 // The price guard lists the lines to check; a 409 may be resent with a reason.
                 const g = priceGuardFromError(e);
@@ -440,6 +476,10 @@ export function GoodsReceiptDialog({ org, onClose, onCreated }: Props) {
                                     </div>
                                     <p className="text-xs text-muted-foreground">Accepted = Received − Rejected. Rejected units are recorded for the purchase-return flow and are excluded from the supplier bill.</p>
                                 </div>
+                            )}
+
+                            {po && (
+                                <ReceiptSettlementSection org={org} lines={settlementLines} value={settle} onChange={setSettle} />
                             )}
 
                             <AdjustmentDateField
