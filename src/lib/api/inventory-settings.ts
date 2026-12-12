@@ -73,8 +73,14 @@ export interface ReceiptSettlementSetting {
   default_method?: string;
 }
 
+/** Interchangeable items (C37): items sold in place of each other. Off by default. */
+export interface InterchangeableItemsSetting {
+  enabled?: boolean;
+}
+
 export interface InventorySettingsBag {
   receipt_settlement?: ReceiptSettlementSetting;
+  interchangeable_items?: InterchangeableItemsSetting;
   [key: string]: unknown;
 }
 

@@ -558,7 +558,47 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
       </Card>
 
       <ReceiptSettlementCard orgSlug={orgSlug} canEdit={canEdit} />
+      <InterchangeableItemsCard orgSlug={orgSlug} canEdit={canEdit} />
     </div>
+  );
+}
+
+// Interchangeable items (C37). Saved as the interchangeable_items key of the settings bag. When on,
+// each item's Interchangeable section links substitutes, and the POS till offers an in-stock
+// alternative when an item runs short.
+function InterchangeableItemsCard({ orgSlug, canEdit }: { orgSlug: string; canEdit: boolean }) {
+  const { data: settings } = useInventorySettings(orgSlug);
+  const update = useUpdateInventorySettings(orgSlug);
+  const enabled = !!settings?.settings?.interchangeable_items?.enabled;
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Layers className="h-4 w-4 text-primary" />
+          <span className="font-bold text-sm">Interchangeable items</span>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between p-4 rounded-xl bg-accent/10 border border-border">
+          <div>
+            <h4 className="text-sm font-bold">Offer substitutes at the till</h4>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Link items that are sold in place of each other. When an item runs short, the POS shows a linked item that is in stock, and the sale takes stock from the item that left the shelf.
+            </p>
+          </div>
+          <Toggle
+            checked={enabled}
+            disabled={!canEdit || update.isPending}
+            onChange={(v) =>
+              update.mutate(
+                { settings: { interchangeable_items: { enabled: v } } },
+                { onSuccess: () => toast.success(v ? 'Interchangeable items on' : 'Interchangeable items off') },
+              )
+            }
+          />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

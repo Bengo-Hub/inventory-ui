@@ -2,6 +2,7 @@
 
 import { Badge, Button, Card, CardContent, CardHeader, Input } from '@/components/ui/base';
 import { ItemFormDialog } from '@/components/inventory/ItemFormDialog';
+import { InterchangeableCard } from '@/components/inventory/InterchangeableCard';
 import { apiClient } from '@/lib/api/client';
 import { VariantOfNotice } from '@/components/inventory/ItemVariantsSection';
 import { fetchRecipeBySku, type Recipe } from '@/lib/api/recipes';
@@ -515,6 +516,9 @@ export default function ItemDetailPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* Interchangeable items (C37) — renders nothing while the tenant setting is off */}
+        {item?.id && <InterchangeableCard orgSlug={orgSlug} itemId={item.id} canEdit={canEdit} />}
 
         {/* Serial units — only for serial-tracked items that have received units */}
         {(serialRows?.length ?? 0) > 0 && (

@@ -484,6 +484,27 @@ export type BulkStatusAction =
  *  Used for wording only; each End of Life row carries its own eol_purge_at from the API. */
 export const EOL_RETENTION_DAYS = 30;
 
+/** An item's interchangeable link (C37): a two-way substitute group and one-way alternatives. */
+export interface InterchangeableLink {
+  group: string;
+  alternatives: string[];
+}
+
+export interface ItemAlternative {
+  item_id: string;
+  sku: string;
+  name: string;
+  relation: 'group' | 'alternative';
+  on_hand: number;
+  available: number;
+}
+
+export interface ItemAlternatives {
+  enabled: boolean;
+  link?: InterchangeableLink;
+  items: ItemAlternative[];
+}
+
 export const itemsApi = {
   list: async (orgSlug: string, params?: ListItemsParams, signal?: AbortSignal): Promise<PaginatedItems> => {
     const res = await apiClient.get<PaginatedItems | Item[]>(
@@ -621,6 +642,14 @@ export const itemsApi = {
   /** Active variants in axis order. */
   listVariants: (orgSlug: string, itemId: string): Promise<ItemVariant[]> =>
     apiClient.get<ItemVariant[]>(`${itemsBase(orgSlug)}/${itemId}/variants`).then((r) => r ?? []),
+
+  /** Interchangeable items (C37): this item's link and the items that can replace it, with stock. */
+  getAlternatives: (orgSlug: string, itemId: string, outletId?: string): Promise<ItemAlternatives> =>
+    apiClient.get<ItemAlternatives>(`${itemsBase(orgSlug)}/${itemId}/alternatives`, outletId ? { outlet_id: outletId } : undefined),
+
+  /** Sets the substitute group and one-way alternatives; empty values clear the link. */
+  setInterchangeable: (orgSlug: string, itemId: string, link: InterchangeableLink) =>
+    apiClient.put<{ item_id: string; link: InterchangeableLink }>(`${itemsBase(orgSlug)}/${itemId}/interchangeable`, link),
 
   /** Saves the whole matrix in one call; returns every child, active and inactive. */
   saveVariants: (orgSlug: string, itemId: string, input: SaveVariantsInput): Promise<ItemVariant[]> =>
