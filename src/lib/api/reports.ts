@@ -143,6 +143,36 @@ export interface FastMovingReport {
   items: FastMovingItem[];
 }
 
+/** How suggestions are worked out: days of sales for the daily rate, supplier lead time, days of cover. */
+export interface ReorderPolicy {
+  lookback_days: number;
+  lead_time_days: number;
+  cover_days: number;
+}
+
+export interface ReorderSuggestion {
+  item_id: string;
+  sku: string;
+  name: string;
+  warehouse_id: string;
+  available: number;
+  on_order: number;
+  reorder_level: number;
+  daily_rate: number;
+  /** Null when the item has no sales in the window (listed because it is at its reorder level). */
+  days_of_cover: number | null;
+  target: number;
+  suggested_quantity: number;
+  preferred_supplier_id?: string;
+}
+
+/** What to order per location from sales velocity, most urgent first. */
+export interface ReorderSuggestionsReport {
+  policy: ReorderPolicy;
+  scope_label?: string;
+  suggestions: ReorderSuggestion[];
+}
+
 /** Where a stock report looks: one warehouse, or an outlet's own warehouses. */
 export interface ReportLocationScope {
   warehouseId?: string;
@@ -247,6 +277,12 @@ export const reportsApi = {
 
   fastMoving: (orgSlug: string, days = 90, scope?: ReportLocationScope, filters?: ReportItemFilters): Promise<FastMovingReport> =>
     apiClient.get<FastMovingReport>(`/api/v1/${orgSlug}/inventory/reports/fast-moving`, { days: String(days), ...locationParams(scope), ...filterParams(filters) }),
+
+  reorderSuggestions: (orgSlug: string, scope?: ReportLocationScope, policy?: Partial<ReorderPolicy>): Promise<ReorderSuggestionsReport> => {
+    const params: Record<string, string> = { ...locationParams(scope) };
+    for (const [k, v] of Object.entries(policy ?? {})) if (v != null) params[k] = String(v);
+    return apiClient.get<ReorderSuggestionsReport>(`/api/v1/${orgSlug}/inventory/reports/reorder-suggestions`, params);
+  },
 
   fastMovingDoc: (orgSlug: string, days = 90, format: 'pdf' | 'csv' = 'pdf', scope?: ReportLocationScope, filters?: ReportItemFilters): Promise<Blob> =>
     apiClient.getBlob(`/api/v1/${orgSlug}/inventory/reports/fast-moving.pdf`, { days: String(days), format, ...locationParams(scope), ...filterParams(filters) }),

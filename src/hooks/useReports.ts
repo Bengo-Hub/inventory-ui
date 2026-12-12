@@ -5,6 +5,8 @@ import {
   reportsApi,
   type DeadstockReport,
   type FastMovingReport,
+  type ReorderPolicy,
+  type ReorderSuggestionsReport,
   type ReportItemFilters,
   type ReportLocationScope,
   type FoodCostVarianceParams,
@@ -60,6 +62,18 @@ export function useDeadstock(orgSlug: string, days = 90, scope?: ReportLocationS
   return useQuery<DeadstockReport>({
     queryKey: [REPORTS_KEY, 'deadstock', orgSlug, days, ...scopeKey(scope, filters)],
     queryFn: () => reportsApi.deadstock(orgSlug, days, scope, filters),
+    enabled: !!orgSlug,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** What to order per location; policy values override the tenant's reorder setting for this look. */
+export function useReorderSuggestions(orgSlug: string, scope?: ReportLocationScope, policy?: Partial<ReorderPolicy>) {
+  return useQuery<ReorderSuggestionsReport>({
+    queryKey: [REPORTS_KEY, 'reorder-suggestions', orgSlug, scope?.outletId ?? 'all', scope?.warehouseId ?? 'all',
+      policy?.lookback_days ?? 0, policy?.lead_time_days ?? -1, policy?.cover_days ?? 0],
+    queryFn: () => reportsApi.reorderSuggestions(orgSlug, scope, policy),
     enabled: !!orgSlug,
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
