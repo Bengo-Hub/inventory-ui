@@ -578,6 +578,10 @@ export const itemsApi = {
     );
   },
 
+  /** Queues the copy of a WooCommerce store's old images into storage. total 0: nothing waiting. */
+  copyWooImages: (orgSlug: string) =>
+    apiClient.post<{ job_id?: string; status: string; total?: number }>(`${itemsBase(orgSlug)}/import/woo-images`, {}),
+
   downloadTemplateUrl: (orgSlug: string) =>
     `/api/v1/${orgSlug}/inventory/import-template`,
 
@@ -753,6 +757,10 @@ export interface ImportSheetResult {
   created: number;
   updated: number;
   failed:  number;
+  /** Rows deliberately left out (e.g. WooCommerce variable-product parents). */
+  skipped?: number;
+  /** Set when the file was another system's export, e.g. "woocommerce". */
+  source?: string;
   errors?: string[];
 }
 

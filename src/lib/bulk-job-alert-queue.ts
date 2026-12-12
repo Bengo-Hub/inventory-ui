@@ -19,6 +19,7 @@ export const BULK_JOB_LABELS: Record<string, string> = {
   item_relocation: 'Outlet update',
   bulk_stock_adjust: 'Bulk stock adjustment',
   item_tax_codes: 'Tax code update',
+  woo_image_copy: 'Image copy from your old store',
 };
 
 export function labelForJobType(jobType: string): string {

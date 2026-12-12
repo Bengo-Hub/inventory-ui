@@ -26,7 +26,8 @@ import { useBrands } from '@/hooks/useBrands';
 import { useItemModels } from '@/components/inventory/ModelCombobox';
 import { useUnits } from '@/hooks/useUnits';
 import { useBulkImport } from '@/hooks/useBulkImport';
-import { EOL_RETENTION_DAYS, type CreateItemInput, type UpdateItemInput, type Item, type BulkImportResult } from '@/lib/api/items';
+import { EOL_RETENTION_DAYS, itemsApi, type CreateItemInput, type UpdateItemInput, type Item, type BulkImportResult } from '@/lib/api/items';
+import { labelForJobType, registerPendingJob } from '@/lib/bulk-job-alert-queue';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRightLeft, BadgeCheck, Ban, Barcode, ClipboardEdit, ClipboardList, Edit2, ExternalLink, Eye, FileSpreadsheet, Filter, History, ImagePlus, Loader2, Package, PackageX, Pencil, Plus, Printer, RotateCcw, Search, ShoppingCart, Trash2, Upload, X } from 'lucide-react';
 import { MoveStockDialog, type MoveStockItem } from '@/components/inventory/MoveStockDialog';
@@ -588,6 +589,7 @@ export default function CatalogPage() {
   const { data: brands } = useBrands(orgSlug);
   const { data: modelSuggestions } = useItemModels(orgSlug, brandId || undefined);
   const [importResult, setImportResult] = useState<BulkImportResult | null>(null);
+  const [copyingImages, setCopyingImages] = useState(false);
   const [selectedWarehouseCode, setSelectedWarehouseCode] = useState('');
   const [warehouseCodeTouched, setWarehouseCodeTouched] = useState(false);
 
@@ -1077,6 +1079,38 @@ export default function CatalogPage() {
                 </div>
               ))}
             </div>
+            {importResult.items.source === 'woocommerce' && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3">
+                <p className="text-xs text-muted-foreground">
+                  Imported from a WooCommerce export
+                  {(importResult.items.skipped ?? 0) > 0 && <> ({importResult.items.skipped} parent rows left out; their variations came in as items)</>}.
+                  {' '}Copy the product pictures from your old store before its domain moves.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={copyingImages}
+                  onClick={async () => {
+                    setCopyingImages(true);
+                    try {
+                      const job = await itemsApi.copyWooImages(orgSlug);
+                      if (job.job_id) {
+                        registerPendingJob(job.job_id, labelForJobType('woo_image_copy'));
+                        toast.success(`Copying pictures for ${job.total ?? 0} items in the background`);
+                      } else {
+                        toast.info('No pictures are waiting to be copied');
+                      }
+                    } catch (e) {
+                      toast.error(await apiErrorMessage(e, 'Could not start the picture copy'));
+                    } finally {
+                      setCopyingImages(false);
+                    }
+                  }}
+                >
+                  Copy pictures
+                </Button>
+              </div>
+            )}
             {(importResult.items.errors?.length ?? 0) > 0 && (
               <details className="text-xs text-red-600">
                 <summary className="cursor-pointer font-medium">
