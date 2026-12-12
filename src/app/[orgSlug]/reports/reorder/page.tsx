@@ -9,8 +9,9 @@ import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
 import { buildReorderColumns } from './reorder-columns';
 import { AlertTriangle, ArrowLeft, PackagePlus, RefreshCw, Timer, Truck } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { MAX_PREFILL_LINES, savePOPrefill } from '@/lib/po-prefill';
 
 // ReorderPage lists what to order per location from how fast each item sells: enough to last the
 // supplier's lead time plus the cover days, less what is in stock and already on sent purchase
@@ -31,7 +32,24 @@ export default function ReorderPage() {
     }, [warehouses]);
     const columns = useMemo(() => buildReorderColumns((id) => names.get(id) ?? '—'), [names]);
 
+    const router = useRouter();
     const rows = data?.suggestions ?? [];
+
+    // A purchase order goes to one location, so the button needs a location picked. When every
+    // suggestion there names the same preferred supplier, that supplier is filled in too.
+    function startOrder() {
+        const wh = scope?.warehouseId;
+        if (!wh || rows.length === 0) return;
+        const here = rows.filter((s) => s.warehouse_id === wh).slice(0, MAX_PREFILL_LINES);
+        const suppliers = new Set(here.map((s) => s.preferred_supplier_id ?? ''));
+        const only = suppliers.size === 1 ? [...suppliers][0] : '';
+        savePOPrefill({
+            warehouseId: wh,
+            supplierId: only || undefined,
+            lines: here.map((s) => ({ itemId: s.item_id, sku: s.sku, quantity: s.suggested_quantity })),
+        });
+        router.push(`/${org}/purchase-orders`);
+    }
     const urgent = rows.filter((s) => s.days_of_cover != null && s.days_of_cover < (data?.policy.lead_time_days ?? 0)).length;
     const effective = data?.policy;
 
@@ -79,6 +97,14 @@ export default function ReorderPage() {
                 </div>
                 <Button variant="outline" size="sm" disabled={isFetching} onClick={() => refetch()}>
                     <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+                </Button>
+                <Button
+                    size="sm"
+                    disabled={!scope?.warehouseId || rows.length === 0}
+                    title={scope?.warehouseId ? undefined : 'Pick a location first: an order goes to one location'}
+                    onClick={startOrder}
+                >
+                    <PackagePlus className="h-4 w-4 mr-2" />Create purchase order
                 </Button>
             </div>
 

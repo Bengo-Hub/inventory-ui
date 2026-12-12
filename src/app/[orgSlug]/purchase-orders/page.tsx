@@ -40,8 +40,9 @@ import { SearchableCombobox } from '@bengo-hub/shared-ui-lib/combobox';
 import { SearchAddTable, type SearchAddOption } from '@bengo-hub/shared-ui-lib/search-add-table';
 import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
+import { takePOPrefill } from '@/lib/po-prefill';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { apiClient } from '@/lib/api/client';
@@ -202,7 +203,7 @@ export default function PurchaseOrdersPage() {
 
     const { data: suppliersPage } = useSuppliers(orgSlug);
     const searchSuppliers = useSupplierSearch(orgSlug);
-    const { data: units } = useUnits(orgSlug);
+    const { data: units, isPlaceholderData: unitsLoading } = useUnits(orgSlug);
     const suppliers = suppliersPage?.data;
     // Branch resolution: PO posts stock into a warehouse — default to the active outlet's,
     // require an explicit pick under "All Outlets". Amend overrides via setWarehouseId below.
@@ -326,6 +327,40 @@ export default function PurchaseOrdersPage() {
             priceIncludesTax: !!item.tax_inclusive,
         }]);
     }
+
+    // A new order handed over from Reorder Suggestions: open the dialog with those items, each
+    // added the normal way (its purchase unit, cost and tax code), at the suggested quantity.
+    // Runs once, after the units list has loaded.
+    const prefillDone = useRef(false);
+    useEffect(() => {
+        if (prefillDone.current || !orgSlug || units === undefined || unitsLoading) return;
+        prefillDone.current = true;
+        const prefill = takePOPrefill();
+        if (!prefill) return;
+        setAmendingId(null);
+        resetPOForm();
+        if (prefill.supplierId) setSupplierId(prefill.supplierId);
+        if (prefill.warehouseId) activeWarehouse.setWarehouseId(prefill.warehouseId);
+        setCreateOpen(true);
+        void (async () => {
+            let missing = 0;
+            for (const l of prefill.lines) {
+                try {
+                    const found = (await searchPOItems(orgSlug, l.sku)).find((o) => o.id === l.itemId);
+                    if (!found) {
+                        missing++;
+                        continue;
+                    }
+                    addLineFromItem(found.item);
+                    setPoLines((prev) => prev.map((p, i) => (i === prev.length - 1 && p.itemId === l.itemId ? { ...p, quantity: String(l.quantity) } : p)));
+                } catch {
+                    missing++;
+                }
+            }
+            if (missing > 0) toast.warning(`${missing} suggested item(s) could not be added; add them from the search.`);
+        })();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time hand-off once units load
+    }, [orgSlug, units, unitsLoading]);
 
     function removePOLine(idx: number) {
         setPoLines(poLines.filter((_, i) => i !== idx));
