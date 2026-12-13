@@ -48,7 +48,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useSettlementAccounts } from '@/hooks/useGoodsReceipts';
-import { SETTLEMENT_METHODS } from '@/lib/receipt-settlement';
+import { SETTLEMENT_METHODS, autoSettleOn } from '@/lib/receipt-settlement';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -615,7 +615,7 @@ function ReceiptSettlementCard({ orgSlug, canEdit }: { orgSlug: string; canEdit:
     setSynced(settings);
     const rs = settings.settings?.receipt_settlement;
     setForm({
-      autoSettle: !!rs?.auto_settle_on_receipt,
+      autoSettle: autoSettleOn(rs),
       accountId: rs?.default_account_id ?? '',
       method: rs?.default_method ?? '',
     });

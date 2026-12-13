@@ -6,7 +6,7 @@ import { useInventorySettings, useUpdateInventorySettings } from '@/hooks/useInv
 import { usePermissions } from '@/hooks/usePermissions';
 import { useSubscription } from '@/hooks/use-subscription';
 import type { GRNSettlementInput } from '@/lib/api/goods-receipts';
-import { SETTLEMENT_METHODS, settlementNeedsReference, settlementPreview } from '@/lib/receipt-settlement';
+import { SETTLEMENT_METHODS, autoSettleOn, settlementNeedsReference, settlementPreview } from '@/lib/receipt-settlement';
 import { DECIMAL_STEP, parseDecimal } from '@/lib/utils';
 import { Wallet } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
@@ -39,7 +39,7 @@ export function useAutoSettleOn(org: string): boolean {
     const { data } = useInventorySettings(org);
     const { hasFeature } = useSubscription();
     // Fail closed: without the plan feature no settlement is sent (the server drops it anyway).
-    return hasFeature(RECEIPT_AUTO_SETTLE_FEATURE) && !!data?.settings?.receipt_settlement?.auto_settle_on_receipt;
+    return hasFeature(RECEIPT_AUTO_SETTLE_FEATURE) && !!data && autoSettleOn(data.settings?.receipt_settlement);
 }
 
 /** Plan feature for paying suppliers on receipt (subscriptions catalog). */
@@ -89,7 +89,7 @@ export function ReceiptSettlementSection({ org, lines, value, onChange }: Props)
     const inPlan = hasFeature(RECEIPT_AUTO_SETTLE_FEATURE);
     const canEnable = canAny(['inventory.settings.change', 'inventory.settings.manage']);
     const setting = settings?.settings?.receipt_settlement;
-    const on = !!setting?.auto_settle_on_receipt;
+    const on = !!settings && autoSettleOn(setting);
     const { data: accountsResp, isLoading: accountsLoading, isError: accountsError } = useSettlementAccounts(org, on);
     const accounts = useMemo(() => accountsResp?.data ?? [], [accountsResp]);
 

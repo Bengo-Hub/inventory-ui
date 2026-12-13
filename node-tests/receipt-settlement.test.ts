@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prorateCents, receiptLineGross, settlementNeedsReference, settlementPreview } from '../src/lib/receipt-settlement.ts';
+import { autoSettleOn, prorateCents, receiptLineGross, settlementNeedsReference, settlementPreview } from '../src/lib/receipt-settlement.ts';
 
 const cents = (vs: number[]) => vs.reduce((s, v) => s + Math.round(v * 100), 0);
 
@@ -53,4 +53,12 @@ test('references are required for M-PESA by hand and bank payments, not cash', (
   assert.equal(settlementNeedsReference('mpesa_manual'), true);
   assert.equal(settlementNeedsReference('bank_transfer'), true);
   assert.equal(settlementNeedsReference('cash'), false);
+});
+
+test('pay on receipt is on unless the tenant turned it off', () => {
+  assert.equal(autoSettleOn(undefined), true);
+  assert.equal(autoSettleOn(null), true);
+  assert.equal(autoSettleOn({}), true);
+  assert.equal(autoSettleOn({ auto_settle_on_receipt: true }), true);
+  assert.equal(autoSettleOn({ auto_settle_on_receipt: false }), false);
 });

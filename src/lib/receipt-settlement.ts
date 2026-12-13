@@ -14,7 +14,15 @@ export const SETTLEMENT_METHODS: { value: string; label: string }[] = [
   { value: 'other_manual', label: 'Other' },
 ];
 
-const NEEDS_REFERENCE = new Set(['mpesa_manual', 'bank_transfer', 'bank', 'cheque']);
+/**
+ * Whether pay-on-receipt is on in the tenant's saved setting. It is on unless the tenant turned it
+ * off (same default as inventory-api's ReceiptSettlementFor); the plan feature is checked apart.
+ */
+export function autoSettleOn(setting?: { auto_settle_on_receipt?: boolean } | null): boolean {
+  return setting?.auto_settle_on_receipt !== false;
+}
+
+const NEEDS_REFERENCE =new Set(['mpesa_manual', 'bank_transfer', 'bank', 'cheque']);
 
 /** Whether the method's reference (the M-PESA code, the bank or cheque reference) is required. */
 export function settlementNeedsReference(method: string): boolean {
