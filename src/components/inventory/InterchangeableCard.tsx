@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Repeat, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,12 +22,15 @@ export function InterchangeableCard({ orgSlug, itemId, canEdit }: { orgSlug: str
   const [alts, setAlts] = useState<Array<{ id: string; name: string }>>([]);
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    if (!data?.enabled) return;
+  // Load the saved link into the form whenever a fresh copy arrives (state adjusted during render,
+  // React's pattern for deriving editable state from changed data).
+  const [loadedFrom, setLoadedFrom] = useState<typeof data>(undefined);
+  if (data?.enabled && data !== loadedFrom) {
+    setLoadedFrom(data);
     setGroup(data.link?.group ?? '');
     const names = new Map(data.items.map((i) => [i.item_id, i.name]));
     setAlts((data.link?.alternatives ?? []).map((id) => ({ id, name: names.get(id) ?? id.slice(0, 8) })));
-  }, [data]);
+  }
 
   const save = useMutation({
     mutationFn: () => itemsApi.setInterchangeable(orgSlug, itemId, { group: group.trim(), alternatives: alts.map((a) => a.id) }),
