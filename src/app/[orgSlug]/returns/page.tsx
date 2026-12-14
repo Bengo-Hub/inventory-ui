@@ -21,6 +21,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
+import { useSignOnce } from '@/components/approvals/approval-signature';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { formatCalendarDay, localDateInput } from '@/lib/utils';
 import { apiClient } from '@/lib/api/client';
@@ -60,6 +61,7 @@ export default function PurchaseReturnsPage() {
     });
     const { data: summary } = useServiceSummary(org, { outlet_id: filterOutlet?.id, today });
     const approve = useApprovePurchaseReturn(org);
+    const signOnce = useSignOnce();
     const { data: suppliersPage } = useSuppliers(org);
     const suppliers = suppliersPage?.data ?? [];
 
@@ -76,7 +78,12 @@ export default function PurchaseReturnsPage() {
         ? r.service_provider || '—'
         : r.supplier_name || suppliers.find((s) => s.id === r.supplier_id)?.name || '—';
 
+    // Approving attaches the approver's saved signature; without one they are asked to sign once.
     function handleApprove(r: PurchaseReturn, after?: () => void) {
+        signOnce.run(() => approveReturn(r, after));
+    }
+
+    function approveReturn(r: PurchaseReturn, after?: () => void) {
         approve.mutate(r.id, {
             onSuccess: (res) => {
                 if (res.stock_warnings?.length) {
@@ -141,6 +148,7 @@ export default function PurchaseReturnsPage() {
 
     return (
         <div className="p-6 space-y-6">
+            {signOnce.dialog}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><RotateCcw className="h-6 w-6" /> Purchase Returns</h1>

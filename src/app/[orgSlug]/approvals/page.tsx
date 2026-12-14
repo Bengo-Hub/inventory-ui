@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { usePermissions, P } from '@/hooks/usePermissions';
+import { ApprovalSignatureField, useApprovalSignature } from '@/components/approvals/approval-signature';
 import { toast } from 'sonner';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -51,6 +52,7 @@ export default function ApprovalsInboxPage() {
 
     const approve = useApproveRequest(orgSlug);
     const reject = useRejectRequest(orgSlug);
+    const signature = useApprovalSignature();
     const hardDelete = useHardDeleteApprovalRequest(orgSlug);
     const cancelApproved = useCancelApprovedRequest(orgSlug);
     const executeApproved = useExecuteApprovalRequest(orgSlug);
@@ -81,6 +83,7 @@ export default function ApprovalsInboxPage() {
     function closeDetail() {
         setSelected(null);
         setComment('');
+        signature.reset();
         setConfirmDelete(false);
         setDeleteReceiptToo(false);
         setConfirmCancel(false);
@@ -114,7 +117,9 @@ export default function ApprovalsInboxPage() {
         );
     }
 
-    function handleApprove(req: ApprovalRequest) {
+    async function handleApprove(req: ApprovalRequest) {
+        // A signature drawn here is saved to the account first, so inventory-api attaches it.
+        await signature.commit();
         approve.mutate(
             { id: req.id, comment: comment.trim() || undefined },
             {
@@ -245,6 +250,9 @@ export default function ApprovalsInboxPage() {
                                                     <p className="text-sm font-medium">{a.name || `Step ${a.sequence}`}</p>
                                                     <p className="text-xs text-muted-foreground">{roleLabel(a.approver_role)}</p>
                                                     {a.comment && <p className="text-xs italic mt-1">“{a.comment}”</p>}
+                                                    {a.status === 'approved' && a.signed && (
+                                                        <p className="text-xs text-muted-foreground mt-1">Signed</p>
+                                                    )}
                                                 </div>
                                                 <Badge variant={STATUS_VARIANT[a.status] ?? 'outline'} className="shrink-0">{a.status}</Badge>
                                             </li>
@@ -261,6 +269,7 @@ export default function ApprovalsInboxPage() {
                                             rows={2}
                                             className="w-full rounded-lg border border-input bg-transparent px-4 py-2 text-sm focus:ring-1 focus:ring-ring focus:outline-none resize-none"
                                         />
+                                        <ApprovalSignatureField signature={signature} disabled={isActing} />
                                         <div className="flex gap-3">
                                             <Button
                                                 variant="outline"

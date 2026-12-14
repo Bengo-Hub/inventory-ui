@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
+import { useSignOnce } from '@/components/approvals/approval-signature';
 import { useCreateFromQuery } from '@/hooks/useCreateFromQuery';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { apiClient } from '@/lib/api/client';
@@ -41,6 +42,8 @@ export default function RequisitionsPage() {
     const reviewReq = useReviewRequisition(orgSlug);
     const approveReq = useApproveRequisition(orgSlug);
     const rejectReq = useRejectRequisition(orgSlug);
+    // Approving attaches the approver's saved signature; without one they are asked to sign once.
+    const signOnce = useSignOnce();
 
     const { canAny } = usePermissions();
     const canAdd = canAny([P.PURCHASES_ADD, P.PURCHASES_MANAGE]);
@@ -83,7 +86,12 @@ export default function RequisitionsPage() {
                 {canChange && r.status === 'submitted' && <Button variant="outline" onClick={() => act('In review', reviewReq.mutateAsync(r.id))}>Review</Button>}
                 {canChange && (r.status === 'submitted' || r.status === 'procurement_review') && (
                     <>
-                        <Button onClick={() => act('Approved', approveReq.mutateAsync(r.id))}>Approve</Button>
+                        <Button
+                            title={signOnce.hasSignature ? 'Your saved signature is attached to this approval' : undefined}
+                            onClick={() => signOnce.run(() => act('Approved', approveReq.mutateAsync(r.id)))}
+                        >
+                            Approve
+                        </Button>
                         <Button variant="outline" onClick={() => act('Rejected', rejectReq.mutateAsync(r.id))}>Reject</Button>
                     </>
                 )}
@@ -95,6 +103,7 @@ export default function RequisitionsPage() {
 
     return (
         <div className="p-6 space-y-6">
+            {signOnce.dialog}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><ClipboardList className="h-6 w-6" /> Requisitions</h1>

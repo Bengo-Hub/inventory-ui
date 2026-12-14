@@ -90,6 +90,10 @@ export interface ApprovalAction {
   acted_by?: string;
   acted_at?: string;
   comment?: string;
+  /** auth-api version of the signature the approver signed with (empty when unsigned). */
+  signature_version?: string;
+  /** A fixed copy of that signature is kept with the approval and printed on its documents. */
+  signed?: boolean;
 }
 
 export interface ApprovalRequest {

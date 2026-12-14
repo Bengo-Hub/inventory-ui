@@ -14,6 +14,7 @@ import {
     useUpsertCountLine,
 } from '@/hooks/useStockCounts';
 import { usePermissions, P } from '@/hooks/usePermissions';
+import { useSignOnce } from '@/components/approvals/approval-signature';
 import { VARIANCE_REASONS, type StockCountLine, type StockCountStatus } from '@/lib/api/stock-counts';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { approvalGateFromError } from '@/lib/api/approvals';
@@ -182,6 +183,8 @@ export default function StockTakeDetailPage() {
     const { data: warehouses } = useWarehouses(orgSlug);
     const submit = useSubmitStockCount(orgSlug);
     const approve = useApproveStockCount(orgSlug);
+    // Approving attaches the approver's saved signature; without one they are asked to sign once.
+    const signOnce = useSignOnce();
     const cancel = useCancelStockCount(orgSlug);
     const addLine = useUpsertCountLine(orgSlug, countId);
 
@@ -332,6 +335,7 @@ export default function StockTakeDetailPage() {
     return (
         <SubscriptionGate feature="stock_take">
             <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-5">
+                {signOnce.dialog}
                 <div className="flex flex-wrap items-center gap-3">
                     <button onClick={() => router.push(`/${orgSlug}/stock-take`)} className="text-muted-foreground hover:text-foreground" aria-label="Back to stock takes">
                         <ArrowLeft className="h-5 w-5" />
@@ -555,7 +559,8 @@ export default function StockTakeDetailPage() {
                             )}
                             {canApprove && (status === 'review' || status === 'counting') && (
                                 <Button
-                                    onClick={() => approve.mutate(countId, {
+                                    title={signOnce.hasSignature ? 'Your saved signature is attached to this approval' : undefined}
+                                    onClick={() => signOnce.run(() => approve.mutate(countId, {
                                         onSuccess: (res) => {
                                             if (res.status === 'partial') toast.warning(res.message ?? 'Some lines could not post');
                                             else toast.success(`Approved · ${res.posted_lines ?? 0} variance adjustment(s) posted`);
@@ -575,7 +580,7 @@ export default function StockTakeDetailPage() {
                                             }
                                             toast.error(await apiErrorMessage(e, 'Failed to approve'));
                                         },
-                                    })}
+                                    }))}
                                     disabled={approve.isPending}
                                 >
                                     <CheckCircle2 className="h-4 w-4 mr-1.5" /> Approve &amp; post variances

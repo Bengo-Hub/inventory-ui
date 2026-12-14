@@ -4,6 +4,7 @@ import { TaxCodeCombobox } from '@/components/inventory/TaxCodeCombobox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { labelForJobType, registerPendingJob } from '@/lib/bulk-job-alert-queue';
 import { IdleScreensaverCard, PlatformScreensaverCard } from '@/components/settings/screensaver-cards';
+import { MySignatureCard } from '@/components/approvals/approval-signature';
 import { Badge, Button, Card, CardContent, CardHeader } from '@/components/ui/base';
 import { AGENT_BASE, getAgentInfo, listLocalPrinters } from '@/lib/inventory/print-agent';
 import { getLabelPrintPrefs, setLabelPrintPrefs } from '@/lib/inventory/label-print-prefs';
@@ -37,6 +38,7 @@ import {
   Loader2,
   Lock,
   Package,
+  PenLine,
   Percent,
   Printer,
   RefreshCw,
@@ -93,7 +95,7 @@ function AddonRow({ feature, children }: { feature: string; children: React.Reac
   );
 }
 
-type Tab = 'general' | 'stock' | 'modules' | 'tax' | 'documents' | 'printing' | 'integrations' | 'platform';
+type Tab = 'general' | 'stock' | 'modules' | 'tax' | 'documents' | 'printing' | 'integrations' | 'signature' | 'platform';
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'general', label: 'General', icon: Settings },
@@ -103,6 +105,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'documents', label: 'Documents', icon: FileText },
   { id: 'printing', label: 'Printing', icon: Printer },
   { id: 'integrations', label: 'Integrations', icon: Link2 },
+  { id: 'signature', label: 'My signature', icon: PenLine },
   { id: 'platform', label: 'Platform', icon: ShieldCheck },
 ];
 
@@ -1524,6 +1527,27 @@ function TaxComplianceTab({ orgSlug }: { orgSlug: string }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// My signature (the signed-in user's own, kept by auth-api and shared by every app)
+// ══════════════════════════════════════════════════════════════════════════════
+
+function SignatureTab() {
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="text-lg font-bold">My signature</h2>
+        <p className="text-sm text-muted-foreground">
+          Printed on the documents you approve. It is saved on your account, so every Codevertex app uses the same one.
+          Approvals you already made keep the signature they were signed with.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <MySignatureCard />
+      </CardContent>
+    </Card>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // Root page
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -1572,6 +1596,7 @@ export default function SettingsPage() {
         {activeTab === 'documents' && <DocumentsTab orgSlug={orgSlug} />}
         {activeTab === 'printing' && <PrintingTab orgSlug={orgSlug} />}
         {activeTab === 'integrations' && <IntegrationsTab />}
+        {activeTab === 'signature' && <SignatureTab />}
         {activeTab === 'platform' && isPlatformOwner && <PlatformTab />}
       </div>
     </div>

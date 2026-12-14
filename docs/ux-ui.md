@@ -226,3 +226,14 @@ All detail views now open as a right-side `Sheet` (`src/components/ui/sheet.tsx`
 - A 409 `APPROVAL_REQUIRED` / `APPROVAL_PENDING` from Mark Received is shown as an information toast ("recorded and sent for approval"), not an error, and the drawer refetches.
 - Amend shows only for a draft, or a sent order with nothing received and no open receipt. When the server answers `returned_to_draft`, a warning toast explains the order must be sent again.
 - The goods receipt drawer has "Cancel receipt" for drafts. Rules and API: inventory-api `docs/procurement-approvals.md`.
+
+### Approver signatures (2026-12-14)
+
+Every user has one saved signature, kept by auth-api and shared by every Codevertex app. I use the shared components from `@bengo-hub/shared-ui-lib/signature` (v0.1.166) through one module, `components/approvals/approval-signature.tsx`. inventory-api keeps a fixed copy of the approver's signature on each approval and prints it on the purchase order, requisition, purchase return and stock count PDFs.
+
+- **Approvals inbox:** the approve panel shows the signature field. With a saved signature it says that one is attached; without one the approver draws or uploads it, and it is saved to their account ("Save to my account for next time", ticked by default) just before the approval is sent. Approved steps that carry a signature show "Signed".
+- **Single Approve buttons** (requisitions, purchase returns including Send out, stock count Approve and post variances, asset transfer Approve, asset disposal Complete): with a saved signature the action runs straight away and the button's tooltip says the signature is attached. Without one a small "Sign this approval" dialog asks once, then approves.
+- **Never blocking:** approving without a signature is allowed and prints a blank line. A failed save shows a warning and the approval still goes ahead. If the signature lookup fails the action runs as before.
+- **Asked once:** `ApproverSignaturePrompt` in the app shell asks users who hold `approvals.change`, `approvals.manage` or `stock_count.approve` for a signature when they have none. "Not now" hides it until the next session.
+- **Settings > My signature:** view, replace or delete the saved signature. Deleting removes it from the account in every app; approvals already made keep the copy they were signed with.
+- **PIN desks:** a terminal session holds no auth-api token, so none of this shows there.

@@ -8,6 +8,7 @@ import {
     useAssetInsurance, useCreateInsurance,
     useAssetAudits, useCreateAudit, useCompleteAudit,
 } from '@/hooks/useAssets';
+import { useSignOnce } from '@/components/approvals/approval-signature';
 import type {
     MaintenanceInput, TransferInput, DisposalInput, InsuranceInput, AuditInput,
 } from '@/lib/api/assets';
@@ -154,7 +155,11 @@ function TransferTab({ org, assetId }: { org: string; assetId: string }) {
     const create = useCreateTransfer(org, assetId);
     const approve = useApproveTransfer(org, assetId);
     const complete = useCompleteTransfer(org, assetId);
+    // Approving attaches the approver's saved signature; without one they are asked to sign once.
+    const signOnce = useSignOnce();
     return (
+        <>
+        {signOnce.dialog}
         <OpTab
             label="Transfer" items={data} isLoading={isLoading}
             headers={['From', 'To', 'Date', 'Status']}
@@ -166,9 +171,10 @@ function TransferTab({ org, assetId }: { org: string; assetId: string }) {
             ]}
             onCreate={(d, onDone) => create.mutate(d as unknown as TransferInput, { onSuccess: () => { toast.success('Transfer requested'); onDone(); }, onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to request')) })}
             isCreating={create.isPending}
-            onApprove={(id) => approve.mutate(id, { onSuccess: () => toast.success('Transfer approved'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to approve')) })}
+            onApprove={(id) => signOnce.run(() => approve.mutate(id, { onSuccess: () => toast.success('Transfer approved'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to approve')) }))}
             onComplete={(id) => complete.mutate(id, { onSuccess: () => toast.success('Transfer completed — asset moved'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) })}
         />
+        </>
     );
 }
 
@@ -176,7 +182,11 @@ function DisposalTab({ org, assetId }: { org: string; assetId: string }) {
     const { data, isLoading } = useAssetDisposals(org, assetId);
     const create = useCreateDisposal(org, assetId);
     const complete = useCompleteDisposal(org, assetId);
+    // Completing a disposal is its sign-off, so it carries the approver's signature.
+    const signOnce = useSignOnce();
     return (
+        <>
+        {signOnce.dialog}
         <OpTab
             label="Disposal" items={data} isLoading={isLoading}
             headers={['Method', 'Value', 'Date', 'Status']}
@@ -188,8 +198,9 @@ function DisposalTab({ org, assetId }: { org: string; assetId: string }) {
             ]}
             onCreate={(d, onDone) => create.mutate(d as unknown as DisposalInput, { onSuccess: () => { toast.success('Disposal recorded'); onDone(); }, onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to record')) })}
             isCreating={create.isPending}
-            onComplete={(id) => complete.mutate(id, { onSuccess: () => toast.success('Disposal completed — asset retired'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) })}
+            onComplete={(id) => signOnce.run(() => complete.mutate(id, { onSuccess: () => toast.success('Disposal completed — asset retired'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) }))}
         />
+        </>
     );
 }
 
