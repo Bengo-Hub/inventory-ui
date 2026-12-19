@@ -12,6 +12,11 @@ import { useParams } from 'next/navigation';
 import { useVisibleServices, AppSwitcherGrid, AppSwitcherTrigger, type ServiceKey } from '@bengo-hub/shared-ui-lib/app-switcher';
 import { AccountPanel } from '@bengo-hub/shared-ui-lib/account-panel';
 
+const AUTH_API_URL =
+  process.env.NEXT_PUBLIC_AUTH_API_URL ||
+  process.env.NEXT_PUBLIC_SSO_URL ||
+  'https://sso.codevertexafrica.com';
+
 // Canonical service list (labels/icons/coverage, incl. 'coming-soon' entries) lives in
 // shared-ui-lib's app-switcher now — see useVisibleServices below.
 const SERVICE_URLS: Partial<Record<ServiceKey, string>> = {
@@ -45,6 +50,7 @@ export function Header({ onMenuClick }: HeaderProps) {
   const user = useAuthStore((state) => state.user);
   const session = useAuthStore((state) => state.session);
   const logout = useAuthStore((state) => state.logout);
+  const redirectToSSO = useAuthStore((state) => state.redirectToSSO);
   const { getServiceTitle } = useBranding();
   // The App Store shows every real service to every authenticated user in the tenant — each
   // destination service already enforces its own RBAC + subscription gating on arrival, so
@@ -143,6 +149,16 @@ export function Header({ onMenuClick }: HeaderProps) {
               onSignOut={() => {
                 setProfileOpen(false);
                 void logout();
+              }}
+              // Listed only when two or more of the person's organisations have inventory and they
+              // own or administer them; switching signs in again for that organisation.
+              orgSwitcher={{
+                authApiBase: AUTH_API_URL,
+                getAccessToken: () => useAuthStore.getState().session?.accessToken,
+                service: 'inventory',
+                currentSlug: orgSlug,
+                userKey: user?.id ?? user?.email ?? null,
+                onSwitch: (slug) => void redirectToSSO(slug, `/${slug}`),
               }}
             >
               <div className="flex flex-col gap-3">
