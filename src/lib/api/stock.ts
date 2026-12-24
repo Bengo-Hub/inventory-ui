@@ -64,6 +64,20 @@ export interface CreateBreakdownInput {
   notes?: string;
 }
 
+/** A loose item that opens from a sealed pack (its metadata.break_bulk points at the pack). */
+export interface BreakBulkChild {
+  item_id: string;
+  sku: string;
+  name: string;
+  units_per_parent: number;
+}
+
+/** GET /items/{id}/break-bulk/children: what a pack opens into, and whether sales open packs. */
+export interface BreakBulkChildren {
+  auto_break_bulk: boolean;
+  items: BreakBulkChild[];
+}
+
 export interface StockBreakdown {
   id: string;
   parent_sku: string;
@@ -221,6 +235,9 @@ export const stockApi = {
 
   createBreakdown: (orgSlug: string, data: CreateBreakdownInput) =>
     apiClient.post<StockBreakdown>(`/api/v1/${orgSlug}/inventory/breakdowns`, data),
+
+  breakBulkChildren: (orgSlug: string, itemId: string, signal?: AbortSignal) =>
+    apiClient.get<BreakBulkChildren>(`/api/v1/${orgSlug}/inventory/items/${itemId}/break-bulk/children`, undefined, { signal }),
 
   // Item location relocation — NOT a stock transfer: moves each item's entire current balance
   // (including zero) from one warehouse to another in one atomic call. No quantity to choose,

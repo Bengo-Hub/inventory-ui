@@ -3,7 +3,7 @@
 import { Badge, Button, Card, CardContent, CardHeader, Input } from '@/components/ui/base';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ItemSearchInput } from '@/components/inventory/ItemSearchInput';
-import { useStockPage, useCreateAdjustment, useCreateBreakdown, useAdjustments } from '@/hooks/useStock';
+import { useStockPage, useCreateAdjustment, useCreateBreakdown, useAdjustments, useBreakBulkChildren } from '@/hooks/useStock';
 import { useItems, useMarkItemEOL, useRestoreItemEOL } from '@/hooks/useItems';
 import { EOL_RETENTION_DAYS, type Item } from '@/lib/api/items';
 import { useActiveWarehouse } from '@/hooks/useActiveWarehouse';
@@ -94,6 +94,18 @@ function StockDrawer({
     const itemAdj = itemAdjPage?.data;
     const createAdj = useCreateAdjustment(orgSlug);
     const createBreakdown = useCreateBreakdown(orgSlug);
+    // A pack linked from a loose item ("Sold loose from a pack" on the item form) prefills the
+    // child and units per pack, so a manual opening matches what a sale would open.
+    const { data: bulkChildren } = useBreakBulkChildren(orgSlug, item.id, showBreakdownForm);
+    const [bdPrefilled, setBdPrefilled] = useState(false);
+    useEffect(() => {
+        const first = bulkChildren?.items?.[0];
+        if (!showBreakdownForm || !first || bdPrefilled || bdChildSku) return;
+        setBdPrefilled(true);
+        setBdChildSku(first.sku);
+        setBdChildName(first.name);
+        setBdConversion(String(first.units_per_parent));
+    }, [bulkChildren, showBreakdownForm, bdPrefilled, bdChildSku]);
 
     const status = stockStatus(item.available, item.reorder_point, item.type);
 

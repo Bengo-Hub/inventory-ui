@@ -276,6 +276,7 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
     recipeItemsNonDepletingDefault: false,
     recordTheoreticalUsage: true,
     autoHideOnStockOut: false,
+    autoBreakBulk: true,
     perOutletPricingEnabled: false,
     batchPeriodPricingEnabled: false,
     stockAgingThresholdDays: 90,
@@ -300,6 +301,7 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
       recipeItemsNonDepletingDefault: settings.recipe_items_non_depleting_default ?? false,
       recordTheoreticalUsage: settings.record_theoretical_usage ?? true,
       autoHideOnStockOut: settings.auto_hide_on_stock_out ?? false,
+      autoBreakBulk: settings.auto_break_bulk ?? true,
       perOutletPricingEnabled: settings.per_outlet_pricing_enabled ?? false,
       batchPeriodPricingEnabled: settings.batch_period_pricing_enabled ?? false,
       stockAgingThresholdDays: settings.stock_aging_threshold_days ?? 90,
@@ -322,6 +324,7 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
       recipe_items_non_depleting_default: form.recipeItemsNonDepletingDefault,
       record_theoretical_usage: form.recordTheoreticalUsage,
       auto_hide_on_stock_out: form.autoHideOnStockOut,
+      auto_break_bulk: form.autoBreakBulk,
       per_outlet_pricing_enabled: form.perOutletPricingEnabled,
       batch_period_pricing_enabled: form.batchPeriodPricingEnabled,
       stock_aging_threshold_days: form.stockAgingThresholdDays,
@@ -496,6 +499,8 @@ function StockTab({ orgSlug }: { orgSlug: string }) {
             { key: 'autoAdjustOnTransfer' as const, label: 'Auto-Adjust Stock on Transfer', desc: 'Automatically deduct source and credit destination on transfer completion.' },
             // Availability policy (all use cases). Off = items are only made unavailable by staff;
             // stock-outs alert but never block a sale, and stock goes negative until restocked.
+            // Break bulk: only items linked to a pack (Item > Sold loose from a pack) are affected.
+            { key: 'autoBreakBulk' as const, label: 'Open Packs Automatically at Sale', desc: 'On (default): when a sale needs more loose units than are on hand, just enough sealed packs are opened at that location and their cost moves to the loose units. Only items linked to a pack are affected. Off: open packs yourself under Stock > Break Down.' },
             { key: 'autoHideOnStockOut' as const, label: 'Automatically Hide Items When Stock Runs Out', desc: 'Off (recommended): items stay on POS and the ordering app when the system shows zero stock, sales continue and stock goes negative until the next delivery or stock take; low/out-of-stock alerts still fire. Mark an item unavailable yourself when it really is finished. On: items, and recipes whose ingredient ran out, are hidden automatically.' },
             // Recipe-only: hidden for use cases that don't have a recipes/BOM module at all
             // (pharmacy, services, warehouse, logistics — see USE_CASE_MODULES), matching the

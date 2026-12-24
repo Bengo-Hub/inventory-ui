@@ -33,6 +33,9 @@ export interface InventorySettings {
   // only raises alerts and items keep selling into negative stock. true = items (and recipes whose
   // ingredient ran out) are automatically marked unavailable on POS and the ordering app.
   auto_hide_on_stock_out: boolean;
+  // Break bulk: when a sale needs more loose units than are on hand, open just enough packs
+  // (items linked through metadata.break_bulk). Default true; the link itself is the opt-in.
+  auto_break_bulk?: boolean;
   lots_module_enabled: boolean;
   recipes_module_enabled: boolean;
   purchase_orders_enabled: boolean;

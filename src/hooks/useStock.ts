@@ -53,6 +53,16 @@ export function useCreateAdjustment(orgSlug: string) {
   });
 }
 
+/** The loose items a pack opens into, for prefilling the breakdown form. */
+export function useBreakBulkChildren(orgSlug: string, itemId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [STOCK_KEY, orgSlug, 'break-bulk-children', itemId],
+    queryFn: ({ signal }) => stockApi.breakBulkChildren(orgSlug, itemId as string, signal),
+    enabled: !!orgSlug && !!itemId && enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useCreateBreakdown(orgSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({

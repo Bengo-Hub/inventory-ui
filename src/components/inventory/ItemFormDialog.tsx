@@ -10,6 +10,8 @@ import { EtimsCodeSelect } from '@/components/inventory/EtimsCodeSelect';
 import { TaxCodeCombobox } from '@/components/inventory/TaxCodeCombobox';
 import { kraItemType } from '@/lib/inventory/etims-item-type';
 import { CreatableSelect } from '@/components/inventory/CreatableSelect';
+import { BreakBulkSection } from '@/components/inventory/BreakBulkSection';
+import { breakBulkFromMetadata, breakBulkToMetadata, mergeFormMetadata, type BreakBulkLink } from '@/lib/break-bulk';
 import { SupplierFormDialog } from '@/components/inventory/SupplierFormDialog';
 import { AddCategoryDialog } from '@/components/inventory/CategoryCombobox';
 import { BrandCombobox, AddBrandDialog } from '@/components/inventory/BrandCombobox';
@@ -200,6 +202,8 @@ export function ItemFormDialog({ orgSlug, item, defaultDate, initialName, lockTo
     itemHasPack ? String(item!.purchase_price) : item?.cost_price != null ? String(item.cost_price) : '',
   );
   const [packQty, setPackQty] = useState(itemHasPack ? String(item!.purchase_pack_size) : '1');
+  // The pack this loose item is sold out of (metadata.break_bulk), for automatic pack opening at sale.
+  const [breakBulk, setBreakBulk] = useState<BreakBulkLink | null>(() => breakBulkFromMetadata(item?.metadata));
   const [packUnit, setPackUnit] = useState(''); // '' = the item's own base unit
   // Content-per-unit bridge: one stock unit contains this much of the content unit
   // (750 ml whiskey bottle stocked in pieces → 750 + 'ml'). Lets ml/g recipe lines
@@ -395,6 +399,7 @@ export function ItemFormDialog({ orgSlug, item, defaultDate, initialName, lockTo
       setTiers(trs);
       const rc = item.metadata?.recurrence_config as RecurrenceConfig | undefined;
       setRecurrenceConfig((item.metadata?.is_recurring && rc) ? rc : null);
+      setBreakBulk(breakBulkFromMetadata(item.metadata));
     }
   }, [item]);
 
@@ -688,7 +693,18 @@ export function ItemFormDialog({ orgSlug, item, defaultDate, initialName, lockTo
       return;
     }
 
-    const metadata: Record<string, unknown> = {};
+    if (breakBulk && !(breakBulk.units_per_parent > 1)) {
+      toast.error('Enter how many loose units one pack holds (more than 1), or remove the pack link.');
+      return;
+    }
+    // inventory-api replaces metadata as a whole, so keep what the item already holds (variant
+    // links, tax code source and anything else this form does not edit) and replace only the
+    // keys this form owns.
+    const metadata = mergeFormMetadata(
+      item?.metadata,
+      ['ticket_tiers', 'is_recurring', 'recurrence_config', 'recurrence_pattern', 'break_bulk'],
+      { break_bulk: isStockable ? breakBulkToMetadata(breakBulk) : undefined },
+    );
     if (type === 'SERVICE') {
       if (tiers.length > 0) metadata.ticket_tiers = tiers;
       if (recurrenceConfig) {
@@ -1348,6 +1364,13 @@ export function ItemFormDialog({ orgSlug, item, defaultDate, initialName, lockTo
               {/* Stock-only fields — irrelevant for services/events/vouchers/recipes */}
               {isStockable && (
                 <>
+                  <BreakBulkSection
+                    orgSlug={orgSlug}
+                    itemId={item?.id}
+                    value={breakBulk}
+                    onChange={setBreakBulk}
+                    unitLabel={selectedUnit?.name?.toLowerCase()}
+                  />
                   {/* Opening stock — create mode only. Edits go through Adjustments / Stock Take. */}
                   {!item ? (
                     <div className="space-y-2 rounded-lg border border-border bg-accent/20 p-3">
