@@ -2,6 +2,7 @@
 
 import { Badge, Card, CardContent, CardHeader } from '@/components/ui/base';
 import { RecipeHealthBanner } from '@/components/inventory/RecipeHealthBanner';
+import { YearInReviewBanner } from '@/components/inventory/YearInReviewBanner';
 import { SubscriptionGate } from '@/components/subscription/subscription-gate';
 import { useSubscription } from '@/hooks/use-subscription';
 import { useAuthStore } from '@/store/auth';
@@ -130,6 +131,7 @@ export default function DashboardPage() {
   return (
     <div className="p-6 space-y-6 animate-fade-up">
       <RecipeHealthBanner orgSlug={orgSlug} />
+      <YearInReviewBanner orgSlug={orgSlug} />
       {/* Header + Quick Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

@@ -32,6 +32,7 @@ import {
   Users,
   Warehouse,
   TrendingUp,
+  CalendarRange,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
@@ -48,6 +49,7 @@ import { nomenclatureFor } from '@/lib/use-case-nomenclature';
 import { hasModule } from '@/lib/use-case-modules';
 import { useRecipeScope } from '@/hooks/use-recipe-scope';
 import { FeatureLock } from '@bengo-hub/shared-ui-lib/subscription';
+import { useRecapNavBadge, useRecapSeason } from '@bengo-hub/shared-ui-lib/recap';
 
 /** Element id of the sidebar, for the header menu button's aria-controls. */
 export const SIDEBAR_ID = 'app-sidebar';
@@ -69,6 +71,8 @@ interface NavItem {
   /** True when the tenant's plan lacks this module's feature — shown with an upgrade
    *  badge but still navigable; the page renders the upgrade blocker. */
   locked?: boolean;
+  /** Small chip after the label ("New" for the Year in Review in season). */
+  badge?: string;
 }
 
 interface NavGroup {
@@ -144,12 +148,17 @@ export function Sidebar({ open = false, onOpenChange }: SidebarProps) {
 
   const useCase = outlet?.use_case;
   const recipeScope = useRecipeScope(orgSlug);
+  // Year in Review: lifted into Overview with a "New" badge for the season, in Reports otherwise.
+  const recapSeason = useRecapSeason();
+  const recapBadge = useRecapNavBadge('inventory');
+  const yearInReview: NavItem = { label: 'Year in Review', icon: CalendarRange, href: '/reports/year-in-review', badge: recapBadge };
 
   const allNavGroups: NavGroup[] = [
     {
       label: 'Overview',
       items: [
         { label: 'Dashboard', icon: LayoutDashboard, href: '', moduleKey: 'dashboard' },
+        ...(recapSeason ? [yearInReview] : []),
       ],
     },
     {
@@ -217,6 +226,7 @@ export function Sidebar({ open = false, onOpenChange }: SidebarProps) {
         { label: 'Stock Valuation', icon: BarChart3, href: '/reports/stock-valuation', moduleKey: 'stock' },
         { label: 'Deadstock', icon: Boxes, href: '/reports/deadstock', moduleKey: 'stock' },
         { label: 'Fast Moving', icon: TrendingUp, href: '/reports/fast-moving', moduleKey: 'stock' },
+        ...(recapSeason ? [] : [yearInReview]),
         { label: 'Reorder Suggestions', icon: PackagePlus, href: '/reports/reorder', moduleKey: 'stock' },
         // Add-on (platform-admin grant required): batch-age-driven clearance pricing, distinct
         // from Deadstock (sales-velocity based) — this is receiving-batch-age based.
@@ -295,6 +305,7 @@ export function Sidebar({ open = false, onOpenChange }: SidebarProps) {
       label: item.label,
       icon: item.icon as AppSidebarIcon,
       exact: item.href === '',
+      badge: item.badge,
       feature: item.locked ? feature : undefined,
     };
   };
