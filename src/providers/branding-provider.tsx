@@ -1,3 +1,5 @@
+import { useOutletStore } from '@/store/outlet';
+import { useOutletFilterStore } from '@/store/outlet-filter';
 import { useParams } from 'next/navigation';
 import { ReactNode } from 'react';
 import {
@@ -18,9 +20,12 @@ const AUTH_API_URL =
 export function BrandingProvider({ children }: { children: ReactNode }) {
   const params = useParams();
   const slug = (params?.orgSlug as string) || '';
+  // The outlet being looked at: the drill-down, else the one signed in to. Neither means All Outlets.
+  const drillDown = useOutletFilterStore((s) => s.selectedOutlet?.id);
+  const home = useOutletStore((s) => s.outlet?.id);
 
   return (
-    <SharedTenantBrandingProvider slug={slug} authApiBase={AUTH_API_URL}>
+    <SharedTenantBrandingProvider slug={slug} outletId={drillDown ?? home} authApiBase={AUTH_API_URL}>
       {children}
     </SharedTenantBrandingProvider>
   );

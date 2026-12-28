@@ -20,6 +20,7 @@ inventory-ui is **fully implemented** — Sprint 1 MVP plus Phase 15 post-MVP pa
 - **Route protection:** `providers/auth-provider.tsx` redirects unauthenticated users to SSO; on 403 from `GET /me` redirects to `/[orgSlug]/unauthorized`.
 - **403 and 404 pages:** `app/[orgSlug]/unauthorized/page.tsx` (access denied), `app/not-found.tsx` (404).
 - **Data fetches:** Page-level data uses **TanStack Query** (catalog, warehouses, adjustments, dashboard, settings, platform). Tenant lookup (`lib/api/tenant.ts`) and branding (`lib/api/branding.ts`) use raw `fetch`; consider wrapping in useQuery for caching/TTL consistency later.
+- **Outlet brand (2026-12-28):** `providers/branding-provider.tsx` passes the outlet being looked at (the drill-down, else the one signed in to) to shared-ui-lib, so an outlet with its own logo, colours or name shows them. All Outlets, or an outlet without its own, shows the tenant's.
 
 Inventory-api uses auth-api as source of truth for roles/permissions; see inventory-api `docs/rbac-and-seed.md`. DevOps: see **DevOps file locations** below.
 
