@@ -7,6 +7,7 @@ const KEY = 'inventory:po-prefill';
 export interface POPrefillLine {
   itemId: string;
   sku: string;
+  /** In the item's stock unit; the order turns it into the unit the item is bought in. */
   quantity: number;
 }
 
@@ -18,6 +19,26 @@ export interface POPrefill {
 
 /** Most lines one hand-off carries (each is looked up when the order opens). */
 export const MAX_PREFILL_LINES = 50;
+
+/** The suggestions of one preferred supplier; `supplierId` is '' for items without one. */
+export interface SupplierGroup<T> {
+  supplierId: string;
+  name: string;
+  rows: T[];
+}
+
+/** Splits suggestions by preferred supplier, because an order goes to one supplier: the supplier
+ *  with the most items first, items without a supplier last. */
+export function groupBySupplier<T extends { preferred_supplier_id?: string; preferred_supplier_name?: string }>(rows: T[]): SupplierGroup<T>[] {
+  const groups = new Map<string, SupplierGroup<T>>();
+  for (const row of rows) {
+    const id = row.preferred_supplier_id ?? '';
+    const group = groups.get(id) ?? { supplierId: id, name: id ? row.preferred_supplier_name || 'Unnamed supplier' : 'No preferred supplier', rows: [] };
+    group.rows.push(row);
+    groups.set(id, group);
+  }
+  return [...groups.values()].sort((a, b) => Number(!a.supplierId) - Number(!b.supplierId) || b.rows.length - a.rows.length);
+}
 
 export function savePOPrefill(p: POPrefill): void {
   try {

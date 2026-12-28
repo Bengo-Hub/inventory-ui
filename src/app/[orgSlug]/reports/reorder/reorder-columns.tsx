@@ -6,8 +6,9 @@
 import type { DataTableColumn } from '@bengo-hub/shared-ui-lib/data-table';
 import type { ReorderSuggestion } from '@/lib/api/reports';
 
-function qty(n: number) {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+function qty(n: number, unit?: string) {
+  const text = n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return unit ? `${text} ${unit}` : text;
 }
 
 export function buildReorderColumns(locationName: (id: string) => string): DataTableColumn<ReorderSuggestion>[] {
@@ -40,7 +41,7 @@ export function buildReorderColumns(locationName: (id: string) => string): DataT
       sortable: true,
       accessor: (s) => s.available,
       cellClassName: 'tabular-nums',
-      render: (s) => qty(s.available),
+      render: (s) => qty(s.available, s.unit),
     },
     {
       key: 'on_order',
@@ -49,7 +50,7 @@ export function buildReorderColumns(locationName: (id: string) => string): DataT
       hideBelow: 'md',
       accessor: (s) => s.on_order,
       cellClassName: 'tabular-nums text-muted-foreground',
-      render: (s) => (s.on_order > 0 ? qty(s.on_order) : '—'),
+      render: (s) => (s.on_order > 0 ? qty(s.on_order, s.unit) : '—'),
     },
     {
       key: 'daily_rate',
@@ -84,7 +85,15 @@ export function buildReorderColumns(locationName: (id: string) => string): DataT
       sortable: true,
       accessor: (s) => s.suggested_quantity,
       cellClassName: 'tabular-nums font-semibold',
-      render: (s) => qty(s.suggested_quantity),
+      render: (s) => qty(s.suggested_quantity, s.unit),
+    },
+    {
+      key: 'preferred_supplier_id',
+      header: 'Supplier',
+      hideBelow: 'lg',
+      filterable: true,
+      accessor: (s) => s.preferred_supplier_name ?? '—',
+      cellClassName: 'text-muted-foreground',
     },
   ];
 }

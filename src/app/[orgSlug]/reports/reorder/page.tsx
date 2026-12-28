@@ -11,7 +11,7 @@ import { AlertTriangle, ArrowLeft, PackagePlus, RefreshCw, Timer, Truck } from '
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { MAX_PREFILL_LINES, savePOPrefill } from '@/lib/po-prefill';
+import { groupBySupplier, MAX_PREFILL_LINES, savePOPrefill } from '@/lib/po-prefill';
 
 // ReorderPage lists what to order per location from how fast each item sells: enough to last the
 // supplier's lead time plus the cover days, less what is in stock and already on sent purchase
@@ -35,18 +35,21 @@ export default function ReorderPage() {
     const router = useRouter();
     const rows = data?.suggestions ?? [];
 
-    // A purchase order goes to one location, so the button needs a location picked. When every
-    // suggestion there names the same preferred supplier, that supplier is filled in too.
+    // A purchase order goes to one location and one supplier, so the button needs a location picked
+    // and takes the suggestions of one preferred supplier at a time.
+    const wh = scope?.warehouseId;
+    const groups = useMemo(
+        () => (wh ? groupBySupplier((data?.suggestions ?? []).filter((s) => s.warehouse_id === wh)) : []),
+        [data?.suggestions, wh],
+    );
+    const [supplierId, setSupplierId] = useState('');
+    const group = groups.find((g) => g.supplierId === supplierId) ?? groups[0];
     function startOrder() {
-        const wh = scope?.warehouseId;
-        if (!wh || rows.length === 0) return;
-        const here = rows.filter((s) => s.warehouse_id === wh).slice(0, MAX_PREFILL_LINES);
-        const suppliers = new Set(here.map((s) => s.preferred_supplier_id ?? ''));
-        const only = suppliers.size === 1 ? [...suppliers][0] : '';
+        if (!wh || !group) return;
         savePOPrefill({
             warehouseId: wh,
-            supplierId: only || undefined,
-            lines: here.map((s) => ({ itemId: s.item_id, sku: s.sku, quantity: s.suggested_quantity })),
+            supplierId: group.supplierId || undefined,
+            lines: group.rows.map((s) => ({ itemId: s.item_id, sku: s.sku, quantity: s.suggested_quantity })),
         });
         router.push(`/${org}/purchase-orders`);
     }
@@ -98,10 +101,28 @@ export default function ReorderPage() {
                 <Button variant="outline" size="sm" disabled={isFetching} onClick={() => refetch()}>
                     <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
                 </Button>
+                {groups.length > 1 && group && (
+                    <label className="flex items-center gap-2 text-sm">
+                        <span className="text-muted-foreground">Order from</span>
+                        <select
+                            className="max-w-56 rounded-md border border-border bg-card px-2 py-1.5"
+                            value={group.supplierId}
+                            onChange={(e) => setSupplierId(e.target.value)}
+                        >
+                            {groups.map((g) => (
+                                <option key={g.supplierId} value={g.supplierId}>{g.name} ({g.rows.length})</option>
+                            ))}
+                        </select>
+                    </label>
+                )}
                 <Button
                     size="sm"
-                    disabled={!scope?.warehouseId || rows.length === 0}
-                    title={scope?.warehouseId ? undefined : 'Pick a location first: an order goes to one location'}
+                    disabled={!group}
+                    title={
+                        !wh ? 'Pick a location first: an order goes to one location'
+                            : group && group.rows.length > MAX_PREFILL_LINES ? `One order takes the ${MAX_PREFILL_LINES} most urgent items`
+                                : undefined
+                    }
                     onClick={startOrder}
                 >
                     <PackagePlus className="h-4 w-4 mr-2" />Create purchase order

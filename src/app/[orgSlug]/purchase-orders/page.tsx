@@ -29,7 +29,7 @@ import { priceGuardFromError, type PriceGuardResponse } from '@/lib/price-guard'
 import { PriceGuardDialog } from '@/components/inventory/PriceGuardDialog';
 import { useSuppliers, useCreateSupplier, useSupplierSearch } from '@/hooks/useSuppliers';
 import { useUnits } from '@/hooks/useUnits';
-import { normalizeUnit, costPerBaseUnit } from '@/lib/units/convert';
+import { normalizeUnit, costPerBaseUnit, stockToOrderQuantity } from '@/lib/units/convert';
 import type { Unit } from '@/lib/api/units';
 import { useActiveWarehouse } from '@/hooks/useActiveWarehouse';
 import { useApprovalForObject, useSubmitPurchaseOrderForApproval } from '@/hooks/useApprovals';
@@ -297,13 +297,26 @@ export default function PurchaseOrdersPage() {
     // Appends a fully-populated row from a SearchAddTable pick — replaces the old "add a blank
     // row, then search inside it" flow (addPOLine/blankPOLine). Mirrors what the per-row
     // ItemSearchInput's onSelect used to do inline.
-    function addLineFromItem(item: ItemResult) {
-        const defaultUnitId = resolveDefaultUnitId(item, units ?? []);
-        const unitMatched = !item.purchase_unit
-            || (units ?? []).some((u) => u.id === defaultUnitId && [u.abbreviation, u.name].some((n) => normalizeUnit(n) === normalizeUnit(item.purchase_unit!)));
-        if (!unitMatched) {
-            toast.warning(`${item.name}: purchase unit "${item.purchase_unit}" is not in your units list`, {
-                description: `The line uses ${unitAbbr(defaultUnitId, units ?? []) || 'no unit'} instead. Check the unit and price before saving.`,
+    // stockQty is how much to order in the item's stock unit; it becomes the line's quantity in the
+    // unit the line is ordered in. A unit it cannot be converted to gives way to the stock unit.
+    function addLineFromItem(item: ItemResult, stockQty = item.reorder_quantity ?? 0) {
+        let defaultUnitId = resolveDefaultUnitId(item, units ?? []);
+        let quantity: number | null = null;
+        if (stockQty > 0) {
+            const stock = { base_unit: unitAbbr(item.unit_id, units ?? []), unit_content_qty: item.unit_content_qty, unit_content_uom: item.unit_content_uom };
+            quantity = stockToOrderQuantity(stock, stockQty, unitAbbr(defaultUnitId, units ?? []));
+            if (quantity == null) {
+                quantity = stockQty;
+                defaultUnitId = item.unit_id ?? '';
+            }
+        }
+        const boughtIn = (units ?? []).filter((u) => [u.abbreviation, u.name].some((n) => normalizeUnit(n) === normalizeUnit(item.purchase_unit)));
+        if (item.purchase_unit && !boughtIn.some((u) => u.id === defaultUnitId)) {
+            const lineUnit = unitAbbr(defaultUnitId, units ?? []) || 'no unit';
+            toast.warning(boughtIn.length > 0
+                ? `${item.name}: "${item.purchase_unit}" cannot be converted to ${lineUnit}`
+                : `${item.name}: purchase unit "${item.purchase_unit}" is not in your units list`, {
+                description: `The line uses ${lineUnit} instead. Check the unit, quantity and price before saving.`,
             });
         }
         setPoLines((prev) => [...prev, {
@@ -311,7 +324,7 @@ export default function PurchaseOrdersPage() {
             itemName: item.name,
             unitId: defaultUnitId,
             unitPrice: computeUnitPriceForUnit(item, unitAbbr(defaultUnitId, units ?? []), units ?? []),
-            quantity: item.reorder_quantity ? String(item.reorder_quantity) : '',
+            quantity: quantity ? String(quantity) : '',
             costBasis: {
                 costPrice: item.cost_price ?? null,
                 purchasePrice: item.purchase_price ?? null,
@@ -351,8 +364,7 @@ export default function PurchaseOrdersPage() {
                         missing++;
                         continue;
                     }
-                    addLineFromItem(found.item);
-                    setPoLines((prev) => prev.map((p, i) => (i === prev.length - 1 && p.itemId === l.itemId ? { ...p, quantity: String(l.quantity) } : p)));
+                    addLineFromItem(found.item, l.quantity);
                 } catch {
                     missing++;
                 }

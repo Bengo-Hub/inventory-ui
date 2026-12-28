@@ -154,6 +154,8 @@ export interface ReorderSuggestion {
   item_id: string;
   sku: string;
   name: string;
+  /** The item's stock unit, which every quantity here is in. */
+  unit?: string;
   warehouse_id: string;
   available: number;
   on_order: number;
@@ -164,6 +166,7 @@ export interface ReorderSuggestion {
   target: number;
   suggested_quantity: number;
   preferred_supplier_id?: string;
+  preferred_supplier_name?: string;
 }
 
 /** What to order per location from sales velocity, most urgent first. */

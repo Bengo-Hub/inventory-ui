@@ -160,6 +160,19 @@ export function convertToStockUnit(item: StockUnitItem, qty: number, fromUnit: s
 }
 
 /**
+ * The quantity to order in `unit` to receive `stockQty` stock units (5,000 g of flour are 5 kg),
+ * rounded up so the order never falls short: whole pieces, else two decimals. Returns null when the
+ * unit cannot be converted; the caller then orders in the stock unit.
+ */
+export function stockToOrderQuantity(item: StockUnitItem, stockQty: number, unit: string): number | null {
+  const perUnit = convertToStockUnit(item, 1, unit);
+  if (perUnit == null || perUnit <= 0) return null;
+  const step = unitDimension(unit) === 'mass' || unitDimension(unit) === 'volume' ? 100 : 1;
+  // The small allowance keeps 1.1 * 100 = 110.00000000000001 from rounding up to 1.11.
+  return Math.ceil((stockQty / perUnit) * step - 1e-6) / step;
+}
+
+/**
  * EP cost per base unit from a pack-style price entry: `price` buys `basisQty` of
  * `basisUnit` (e.g. KES 52.50 per 500 ml). Converts the basis quantity into the
  * base unit and divides — 52.50 / 500 ml against a base of ml → 0.105/ml; the same
