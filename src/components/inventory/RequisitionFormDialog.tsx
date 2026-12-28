@@ -7,6 +7,7 @@ import { SupplierFormDialog } from '@/components/inventory/SupplierFormDialog';
 import { WarehouseQuickCreateDialog } from '@/components/inventory/WarehouseQuickCreateDialog';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { useSuppliers, useCreateSupplier, useSupplierSearch } from '@/hooks/useSuppliers';
+import { useProjectOptions } from '@/hooks/useRequisitions';
 import { useActiveWarehouse } from '@/hooks/useActiveWarehouse';
 import { ActiveWarehousePicker } from '@/components/inventory/ActiveWarehousePicker';
 import { type CreateRequisitionInput, type Priority, type RequestType, type RequisitionLine } from '@/lib/api/requisitions';
@@ -31,6 +32,8 @@ const REQUEST_TYPES: { value: RequestType; label: string; hint: string }[] = [
     { value: 'service', label: 'Service', hint: 'Engage a service / consultancy — no stock lines.' },
 ];
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'critical'];
+/** A project in one of these states takes no new cost. */
+const CLOSED_PROJECT = new Set(['completed', 'closed', 'cancelled', 'archived']);
 
 type InvLine = { itemId: string; itemName: string; quantity: string; urgent: boolean };
 // External lines can now link to an inventory item (itemId) — an out-of-stock item may
@@ -69,6 +72,9 @@ export function RequisitionFormDialog({ isPending, onSubmit, onClose }: Props) {
     const [serviceSupplierId, setServiceSupplierId] = useState('');
     const [serviceEstPrice, setServiceEstPrice] = useState('');
     const [addServiceSupplier, setAddServiceSupplier] = useState(false);
+
+    const projects = useProjectOptions(orgSlug);
+    const openProjects = (projects.data ?? []).filter((p) => !CLOSED_PROJECT.has(p.status ?? ''));
 
     const { data: suppliersPage } = useSuppliers(orgSlug);
     const suppliers = suppliersPage?.data ?? [];
@@ -133,13 +139,15 @@ export function RequisitionFormDialog({ isPending, onSubmit, onClose }: Props) {
         if (!purpose.trim()) { setError('Purpose is required.'); return; }
         const lines = buildLines();
         if (!lines) return;
+        // The API knows a branch by its outlet id; a shared warehouse has none and goes by its own.
+        const branch = activeWarehouse.allWarehouses.find((w) => w.id === activeWarehouse.warehouseId);
         onSubmit({
             request_type: requestType,
             purpose: purpose.trim(),
             priority,
             required_by_date: requiredBy ? new Date(requiredBy).toISOString() : undefined,
-            outlet_id: isInventory && activeWarehouse.warehouseId ? activeWarehouse.warehouseId : undefined,
-            project_id: projectId.trim() || undefined,
+            outlet_id: isInventory ? branch?.outlet_id || branch?.id : undefined,
+            project_id: projectId || undefined,
             notes: notes.trim() || undefined,
             lines,
         });
@@ -204,7 +212,14 @@ export function RequisitionFormDialog({ isPending, onSubmit, onClose }: Props) {
                                 requisition → RFQ → PO → bill chain (treasury budget actuals). */}
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">Project (optional)</label>
-                                <Input value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="Project ID — links the purchase cost to a project" />
+                                <CreatableSelect
+                                    value={projectId}
+                                    onChange={setProjectId}
+                                    options={openProjects.map((p) => ({ id: p.id, name: p.name, hint: p.status }))}
+                                    placeholder={projects.isError ? 'Projects are unavailable right now' : 'No project'}
+                                    disabled={projects.isError}
+                                />
+                                <p className="text-xs text-muted-foreground">The cost of what you receive goes to this project.</p>
                             </div>
 
                             {/* ── Inventory branch (inventory type only) ── */}

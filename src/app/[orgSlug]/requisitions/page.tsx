@@ -2,6 +2,8 @@
 
 import { Button, Card, CardContent, CardHeader } from '@/components/ui/base';
 import { RequisitionFormDialog } from '@/components/inventory/RequisitionFormDialog';
+import { RequisitionFulfilDialog } from '@/components/inventory/RequisitionFulfilDialog';
+import { fulfilModes, type FulfilMode } from '@/lib/requisition-fulfilment';
 import {
     useRequisitions, useCreateRequisition, useSubmitRequisition,
     useReviewRequisition, useApproveRequisition, useRejectRequisition,
@@ -34,6 +36,7 @@ export default function RequisitionsPage() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
     const [dialogOpen, setDialogOpen] = useState(false);
+    const [fulfil, setFulfil] = useState<{ requisition: Requisition; mode: FulfilMode } | null>(null);
     useCreateFromQuery(() => setDialogOpen(true)); // mobile quick-add → open New Requisition
 
     const { data, isLoading, isError, refetch } = useRequisitions(orgSlug, { status: status || undefined, from: range.from || undefined, to: range.to || undefined, page, limit: pageSize });
@@ -95,6 +98,12 @@ export default function RequisitionsPage() {
                         <Button variant="outline" onClick={() => act('Rejected', rejectReq.mutateAsync(r.id))}>Reject</Button>
                     </>
                 )}
+                {/* The API asks for change rights to issue and add rights to order. */}
+                {fulfilModes(r).filter((m) => (m === 'issue' ? canChange : canAdd)).map((mode) => (
+                    <Button key={mode} variant="outline" onClick={() => setFulfil({ requisition: r, mode })}>
+                        {mode === 'issue' ? 'Issue' : 'Order'}
+                    </Button>
+                ))}
             </div>
         );
     }
@@ -151,6 +160,10 @@ export default function RequisitionsPage() {
 
             {dialogOpen && (
                 <RequisitionFormDialog isPending={createReq.isPending} onSubmit={handleSubmit} onClose={() => setDialogOpen(false)} />
+            )}
+
+            {fulfil && (
+                <RequisitionFulfilDialog orgSlug={orgSlug} requisition={fulfil.requisition} mode={fulfil.mode} onClose={() => setFulfil(null)} />
             )}
 
             <PdfPreview {...previewProps} />

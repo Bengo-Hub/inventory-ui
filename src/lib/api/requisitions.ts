@@ -20,6 +20,13 @@ export interface RequisitionLine {
   duration?: string;
   supplier_id?: string | null;
   urgent?: boolean;
+  /** The approver's figure when it differs from the quantity asked for. */
+  approved_quantity?: number | null;
+  /** Filled when one requisition is read. */
+  item_name?: string;
+  item_sku?: string;
+  /** issued = left stock, ordered = on a purchase order, empty = still open. */
+  fulfilment?: 'issued' | 'ordered';
 }
 
 export interface Requisition {
@@ -31,6 +38,7 @@ export interface Requisition {
   status: RequisitionStatus;
   notes?: string;
   outlet_id?: string | null;
+  project_id?: string | null;
   required_by_date?: string | null;
   lines?: RequisitionLine[];
   created_at: string;
@@ -66,11 +74,57 @@ export interface PaginatedRequisitions {
   hasMore: boolean;
 }
 
+/** Supplier and warehouse are needed for goods; a service requisition takes neither. */
 export interface ConvertToPOInput {
-  supplier_id: string;
-  warehouse_id: string;
+  supplier_id?: string;
+  warehouse_id?: string;
   currency?: string;
 }
+
+export interface ConvertToPOResult {
+  purchase_order_id?: string;
+  po_number?: string;
+  total_amount?: number;
+  /** Lines still open after this order. */
+  lines_left?: number;
+  service_deliveries_created?: number;
+}
+
+export interface IssueRequisitionInput {
+  warehouse_id: string;
+  notes?: string;
+}
+
+export interface IssueLineResult {
+  line_id: string;
+  sku?: string;
+  name?: string;
+  quantity: number;
+  issued: boolean;
+  ordered?: boolean;
+  /** Why the line could not leave stock. */
+  error?: string;
+}
+
+export interface IssueRequisitionResult {
+  requisition_id: string;
+  issued: number;
+  total: number;
+  status: RequisitionStatus;
+  /** True when no line is left open. */
+  completed: boolean;
+  lines: IssueLineResult[];
+}
+
+/** A project a requisition can be raised for (projects-api owns them, inventory-api reads them). */
+export interface ProjectOption {
+  id: string;
+  name: string;
+  status?: string;
+}
+
+export const listProjectOptions = async (org: string): Promise<ProjectOption[]> =>
+  (await apiClient.get<{ data?: ProjectOption[] }>(`/api/v1/${org}/inventory/lookups/projects`)).data ?? [];
 
 const base = (org: string) => `/api/v1/${org}/inventory/requisitions`;
 
@@ -84,6 +138,16 @@ export const requisitionsApi = {
   approve: (org: string, id: string) => apiClient.post<Requisition>(`${base(org)}/${id}/approve`, {}),
   reject: (org: string, id: string) => apiClient.post<Requisition>(`${base(org)}/${id}/reject`, {}),
   convertToPO: (org: string, id: string, data: ConvertToPOInput) =>
-    apiClient.post<{ purchase_order_id: string; po_number: string; total_amount: number }>(
-      `${base(org)}/${id}/convert-to-po`, data),
+    apiClient.post<ConvertToPOResult>(`${base(org)}/${id}/convert-to-po`, data),
+  /** Takes the open lines out of a warehouse. When no line could leave, the API answers 422 with
+   *  the reason per line, which is a result to show and not a failure. */
+  issue: async (org: string, id: string, data: IssueRequisitionInput): Promise<IssueRequisitionResult> => {
+    try {
+      return await apiClient.post<IssueRequisitionResult>(`${base(org)}/${id}/issue`, data);
+    } catch (e) {
+      const response = (e as { response?: { status?: number; data?: IssueRequisitionResult } }).response;
+      if (response?.status === 422 && Array.isArray(response.data?.lines)) return response.data;
+      throw e;
+    }
+  },
 };

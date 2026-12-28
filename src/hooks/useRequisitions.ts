@@ -2,11 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  listProjectOptions,
   requisitionsApi,
   type CreateRequisitionInput,
   type RequisitionListParams,
   type PaginatedRequisitions,
   type ConvertToPOInput,
+  type IssueRequisitionInput,
 } from '@/lib/api/requisitions';
 
 const KEY = 'requisitions';
@@ -19,6 +21,18 @@ export function useRequisitions(org: string, params?: RequisitionListParams) {
     enabled: !!org,
     placeholderData: EMPTY,
     staleTime: 60_000,
+  });
+}
+
+/** The tenant's projects for pickers and names. A tenant without the projects app gets an error or an
+ *  empty list, and the requisition works without a project either way. */
+export function useProjectOptions(org: string, enabled = true) {
+  return useQuery({
+    queryKey: ['project-options', org],
+    queryFn: () => listProjectOptions(org),
+    enabled: !!org && enabled,
+    staleTime: 60_000,
+    retry: false,
   });
 }
 
@@ -56,6 +70,19 @@ export function useConvertRequisitionToPO(org: string) {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: ConvertToPOInput }) =>
       requisitionsApi.convertToPO(org, id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY, org] }),
+    onSuccess: () => {
+      for (const key of [KEY, 'purchase-orders']) qc.invalidateQueries({ queryKey: [key, org] });
+    },
+  });
+}
+
+export function useIssueRequisition(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: IssueRequisitionInput }) =>
+      requisitionsApi.issue(org, id, data),
+    onSuccess: () => {
+      for (const key of [KEY, 'stock', 'adjustments', 'inventory-summary']) qc.invalidateQueries({ queryKey: [key, org] });
+    },
   });
 }

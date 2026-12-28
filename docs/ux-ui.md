@@ -227,6 +227,14 @@ All detail views now open as a right-side `Sheet` (`src/components/ui/sheet.tsx`
 - Amend shows only for a draft, or a sent order with nothing received and no open receipt. When the server answers `returned_to_draft`, a warning toast explains the order must be sent again.
 - The goods receipt drawer has "Cancel receipt" for drafts. Rules and API: inventory-api `docs/procurement-approvals.md`.
 
+### Requisitions: issue and order (2026-12-28)
+
+- An approved requisition has the buttons **Issue** (catalogue goods only, needs `purchases.change`) and **Order** (needs `purchases.add`). Both open `components/inventory/RequisitionFulfilDialog.tsx`, which lists every line with its state: issued, ordered or still open.
+- **Issue** asks for the warehouse. When some lines are short the dialog stays open and says next to each line what is available, so the rest can come from another warehouse or be ordered. Lines that already left stock are never taken twice.
+- **Order** asks for the supplier and the warehouse to deliver to, and orders the lines that are still open. A service requisition asks for neither and records a service delivery.
+- The new requisition form picks the project from a list (`useProjectOptions`, inventory-api `GET /inventory/lookups/projects`); closed projects are left out. Without the projects app the list is empty and the form works as before.
+- The wording and the rule for which buttons show are in `lib/requisition-fulfilment.ts` with a node test. Rules and API: inventory-api `docs/requisitions.md`.
+
 ### Approver signatures (2026-12-14)
 
 Every user has one saved signature, kept by auth-api and shared by every Codevertex app. I use the shared components from `@bengo-hub/shared-ui-lib/signature` (v0.1.166) through one module, `components/approvals/approval-signature.tsx`. inventory-api keeps a fixed copy of the approver's signature on each approval and prints it on the purchase order, requisition, purchase return and stock count PDFs.
