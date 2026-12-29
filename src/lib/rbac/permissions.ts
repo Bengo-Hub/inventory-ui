@@ -84,6 +84,12 @@ export const P = {
   PURCHASES_DELETE:   'inventory.procurement.delete',
   PURCHASES_MANAGE:   'inventory.procurement.manage',
 
+  // Fixed assets
+  ASSETS_READ:        'inventory.assets.view',
+  ASSETS_ADD:         'inventory.assets.add',
+  ASSETS_CHANGE:      'inventory.assets.change',
+  ASSETS_DELETE:      'inventory.assets.delete',
+
   // Approvals (approval matrix) — match inventory-api codes exactly
   APPROVALS_VIEW:     'inventory.approvals.view',
   APPROVALS_ADD:      'inventory.approvals.add',

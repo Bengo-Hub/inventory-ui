@@ -2,7 +2,8 @@
 
 import { Badge, Button, Card, CardContent, CardHeader } from '@/components/ui/base';
 import { AssetLifecycleTabs } from '@/components/inventory/AssetLifecycleTabs';
-import { useAsset, useRunDepreciation } from '@/hooks/useAssets';
+import { useAsset, useHolderNames, useRunDepreciation } from '@/hooks/useAssets';
+import { usePermissions, P } from '@/hooks/usePermissions';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -15,6 +16,8 @@ export default function AssetDetailPage() {
     const assetId = params?.assetID as string;
     const { data: asset, isLoading } = useAsset(org, assetId);
     const depreciate = useRunDepreciation(org);
+    const holderName = useHolderNames(org, [asset?.custodian_id]);
+    const { can } = usePermissions();
 
     if (isLoading) return <div className="p-6 text-muted-foreground">Loading…</div>;
     if (!asset) return <div className="p-6">Asset not found. <Link href={`/${org}/assets`} className="text-primary">Back to assets</Link></div>;
@@ -24,6 +27,7 @@ export default function AssetDetailPage() {
         ['Serial', asset.serial_number || '—'],
         ['Manufacturer', asset.manufacturer || '—'],
         ['Model', asset.model || '—'],
+        ['Held by', holderName(asset.custodian_id) || '—'],
         ['Location', asset.location || '—'],
         ['Condition', asset.condition || '—'],
         ['Purchased', asset.purchase_date ? new Date(asset.purchase_date).toLocaleDateString() : '—'],
@@ -31,7 +35,7 @@ export default function AssetDetailPage() {
         ['Current value', asset.current_value?.toLocaleString() ?? '—'],
         ['Accumulated depreciation', asset.accumulated_depreciation?.toLocaleString() ?? '—'],
         ['Salvage value', asset.salvage_value?.toLocaleString() ?? '—'],
-        ['Depreciation', `${asset.depreciation_method ?? '—'} @ ${asset.depreciation_rate ?? 0}%`],
+        ['Depreciation', asset.depreciation_rate ? `${asset.depreciation_rate}% a year, ${(asset.depreciation_method ?? '').replace(/_/g, ' ')}` : 'None'],
     ];
 
     return (
@@ -46,14 +50,16 @@ export default function AssetDetailPage() {
                 </div>
                 <Badge className="ml-2 capitalize">{asset.status}</Badge>
                 <div className="ml-auto">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={depreciate.isPending}
-                        onClick={() => depreciate.mutate(assetId, { onSuccess: () => toast.success('Depreciation run queued'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to run depreciation')) })}
-                    >
-                        Run Depreciation
-                    </Button>
+                    {can(P.ASSETS_CHANGE) && asset.status === 'active' && !!asset.depreciation_rate && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={depreciate.isPending}
+                            onClick={() => depreciate.mutate(assetId, { onSuccess: () => toast.success('Depreciation booked for this month'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to run depreciation')) })}
+                        >
+                            Run Depreciation
+                        </Button>
+                    )}
                 </div>
             </div>
 

@@ -36,7 +36,7 @@ export function buildAssetCategoryColumns(cb: AssetCategoryColumnCallbacks): Dat
     },
     {
       key: 'depreciation_rate',
-      header: 'Dep. rate %',
+      header: 'Dep. % a year',
       align: 'right',
       accessor: (c) => c.depreciation_rate ?? 0,
       cellClassName: 'tabular-nums',

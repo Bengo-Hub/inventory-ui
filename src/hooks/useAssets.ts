@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/assets';
 
 const KEY = 'assets';
+const HOLDER_KEY = 'asset-holders';
 const CAT_KEY = 'asset-categories';
 const MAINT_KEY = 'asset-maintenance';
 const TRF_KEY = 'asset-transfers';
@@ -27,6 +28,33 @@ export function useAssets(org: string, params?: AssetListParams) {
     placeholderData: (previous) => previous ?? EMPTY,
     staleTime: 60_000,
   });
+}
+
+/** The first employees by name, and whether this company has HR records at all. */
+export function useHolders(org: string) {
+  return useQuery({
+    queryKey: [HOLDER_KEY, org, 'first'],
+    queryFn: ({ signal }) => assetsApi.holders(org, {}, signal),
+    enabled: !!org,
+    staleTime: 300_000,
+  });
+}
+
+/** Names the employees behind the holder ids of a list. Returns a function from id to text. */
+export function useHolderNames(org: string, ids: (string | null | undefined)[]) {
+  const wanted = Array.from(new Set(ids.filter((id): id is string => !!id))).sort();
+  const { data, isLoading } = useQuery({
+    queryKey: [HOLDER_KEY, org, 'names', wanted],
+    queryFn: ({ signal }) => assetsApi.holders(org, { ids: wanted.join(',') }, signal),
+    enabled: !!org && wanted.length > 0,
+    staleTime: 300_000,
+  });
+  return (id?: string | null) => {
+    if (!id) return '';
+    const holder = data?.data.find((h) => h.id === id);
+    if (!holder) return isLoading ? '…' : 'Unknown person';
+    return holder.left ? `${holder.name} (left)` : holder.name;
+  };
 }
 
 export function useAssetCategories(org: string) {

@@ -27,10 +27,10 @@ export default function AssetCategoriesPage() {
     const updateCat = useUpdateAssetCategory(org);
     const deleteCat = useDeleteAssetCategory(org);
 
-    const { canAny } = usePermissions();
-    const canAdd = canAny([P.CATALOG_ADD, P.CATALOG_MANAGE]);
-    const canChange = canAny([P.CATALOG_CHANGE, P.CATALOG_MANAGE]);
-    const canDelete = canAny([P.CATALOG_DELETE, P.CATALOG_MANAGE]);
+    const { can } = usePermissions();
+    const canAdd = can(P.ASSETS_ADD);
+    const canChange = can(P.ASSETS_CHANGE);
+    const canDelete = can(P.ASSETS_DELETE);
 
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<AssetCategory | null>(null);
@@ -150,8 +150,8 @@ export default function AssetCategoriesPage() {
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <label className="text-sm font-medium">Depreciation rate %</label>
-                                            <Input type="number" min="0" step={DECIMAL_STEP} value={depRate} onChange={(e) => setDepRate(e.target.value)} placeholder="e.g. 20" />
+                                            <label className="text-sm font-medium">Depreciation rate (% a year)</label>
+                                            <Input type="number" min="0" max="100" step={DECIMAL_STEP} value={depRate} onChange={(e) => setDepRate(e.target.value)} placeholder="e.g. 20" />
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium">Useful life (years)</label>

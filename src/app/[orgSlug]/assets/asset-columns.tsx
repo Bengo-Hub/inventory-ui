@@ -25,6 +25,8 @@ export interface AssetColumnCallbacks {
   onEdit: (a: Asset) => void;
   onDelete: (a: Asset) => void;
   onDepreciate: (a: Asset) => void;
+  /** Name of the member of staff behind a holder id, '' for nobody. */
+  holderName: (id?: string | null) => string;
 }
 
 export function buildAssetColumns(cb: AssetColumnCallbacks): DataTableColumn<Asset>[] {
@@ -42,6 +44,13 @@ export function buildAssetColumns(cb: AssetColumnCallbacks): DataTableColumn<Ass
       primary: true,
       sortable: true,
       accessor: (a) => a.name,
+    },
+    {
+      key: 'custodian_id',
+      header: 'Held by',
+      hideBelow: 'md',
+      accessor: (a) => cb.holderName(a.custodian_id),
+      render: (a) => cb.holderName(a.custodian_id) || '—',
     },
     {
       key: 'purchase_cost',

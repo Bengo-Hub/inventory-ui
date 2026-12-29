@@ -7,7 +7,9 @@ import {
     useAssetDisposals, useCreateDisposal, useCompleteDisposal,
     useAssetInsurance, useCreateInsurance,
     useAssetAudits, useCreateAudit, useCompleteAudit,
+    useHolderNames, useHolders,
 } from '@/hooks/useAssets';
+import { HolderPicker } from '@/components/inventory/HolderPicker';
 import { useSignOnce } from '@/components/approvals/approval-signature';
 import type {
     MaintenanceInput, TransferInput, DisposalInput, InsuranceInput, AuditInput,
@@ -26,7 +28,11 @@ const money = (n?: number) => (n != null ? n.toLocaleString() : '—');
 type Opt = { value: string; label: string };
 const opts = (...vals: string[]): Opt[] => vals.map((v) => ({ value: v, label: v.replace(/_/g, ' ') }));
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'date' | 'select' | 'textarea'; options?: Opt[]; required?: boolean };
+type FieldDef = {
+    key: string; label: string; type: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'custom'; options?: Opt[]; required?: boolean;
+    /** Draws a `custom` field. */
+    render?: (value: string, onChange: (v: string) => void) => React.ReactNode;
+};
 
 // Generic list + inline-add panel for a single asset lifecycle operation.
 function OpTab<TRec extends { id: string; status?: string }>({
@@ -73,7 +79,7 @@ function OpTab<TRec extends { id: string; status?: string }>({
                     {fields.map((f) => (
                         <div key={f.key} className={`space-y-1 ${f.type === 'textarea' ? 'sm:col-span-2' : ''}`}>
                             <label className="text-xs font-medium text-muted-foreground">{f.label}{f.required ? ' *' : ''}</label>
-                            {f.type === 'select' ? (
+                            {f.type === 'custom' ? f.render?.(form[f.key] ?? '', (v) => set(f.key, v)) : f.type === 'select' ? (
                                 <select className={selectClass} value={form[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}>
                                     <option value="">—</option>
                                     {f.options?.map((o) => <option key={o.value} value={o.value} className="capitalize">{o.label}</option>)}
@@ -150,8 +156,18 @@ function MaintenanceTab({ org, assetId }: { org: string; assetId: string }) {
     );
 }
 
+/** The holder choice that hands an asset back; the API takes null for it. */
+const BACK_IN_STORE = 'store';
+
 function TransferTab({ org, assetId }: { org: string; assetId: string }) {
     const { data, isLoading } = useAssetTransfers(org, assetId);
+    const hasStaff = useHolders(org).data?.available ?? false;
+    const nameOf = useHolderNames(org, (data ?? []).flatMap((r) => [r.from_user, r.to_user]));
+    const holderChange = (r: { from_user?: string | null; to_user?: string | null }) => {
+        if (r.from_user === r.to_user) return nameOf(r.to_user) || '—';
+        if (!r.to_user) return r.from_user ? `${nameOf(r.from_user)} to store` : '—';
+        return r.from_user ? `${nameOf(r.from_user)} to ${nameOf(r.to_user)}` : nameOf(r.to_user);
+    };
     const create = useCreateTransfer(org, assetId);
     const approve = useApproveTransfer(org, assetId);
     const complete = useCompleteTransfer(org, assetId);
@@ -162,14 +178,24 @@ function TransferTab({ org, assetId }: { org: string; assetId: string }) {
         {signOnce.dialog}
         <OpTab
             label="Transfer" items={data} isLoading={isLoading}
-            headers={['From', 'To', 'Date', 'Status']}
-            renderRow={(r) => [r.from_location || '—', r.to_location || '—', fmtDate(r.transfer_date), <Badge key="s">{r.status}</Badge>]}
+            headers={['From', 'To', 'Held by', 'Date', 'Status']}
+            renderRow={(r) => [r.from_location || '—', r.to_location || '—', holderChange(r), fmtDate(r.transfer_date), <Badge key="s">{r.status}</Badge>]}
             fields={[
                 { key: 'from_location', label: 'From location', type: 'text' },
-                { key: 'to_location', label: 'To location', type: 'text', required: true },
+                { key: 'to_location', label: 'To location', type: 'text', required: !hasStaff },
+                ...(hasStaff ? [{
+                    key: 'to_user', label: 'Handed to', type: 'custom' as const,
+                    render: (value: string, onChange: (v: string) => void) => (
+                        <HolderPicker org={org} value={value} onChange={onChange} placeholder="No change"
+                            extra={[{ value: BACK_IN_STORE, label: 'Nobody, back in the store' }]} />
+                    ),
+                }] : []),
                 { key: 'reason', label: 'Reason', type: 'textarea' },
             ]}
-            onCreate={(d, onDone) => create.mutate(d as unknown as TransferInput, { onSuccess: () => { toast.success('Transfer requested'); onDone(); }, onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to request')) })}
+            onCreate={({ to_user, ...d }, onDone) => create.mutate({
+                ...(d as unknown as TransferInput),
+                ...(to_user ? { to_user: to_user === BACK_IN_STORE ? null : String(to_user) } : {}),
+            }, { onSuccess: () => { toast.success('Transfer requested'); onDone(); }, onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to request')) })}
             isCreating={create.isPending}
             onApprove={(id) => signOnce.run(() => approve.mutate(id, { onSuccess: () => toast.success('Transfer approved'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed to approve')) }))}
             onComplete={(id) => complete.mutate(id, { onSuccess: () => toast.success('Transfer completed — asset moved'), onError: async (e) => toast.error(await apiErrorMessage(e, 'Failed')) })}

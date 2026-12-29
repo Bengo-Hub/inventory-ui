@@ -56,14 +56,27 @@ export interface CreateAssetInput {
   depreciation_method?: string;
   kra_ca_class?: string;
   location?: string;
+  /** Who gets the asset when it is registered. Later changes go through a transfer. */
+  custodian_id?: string;
   condition?: string;
   notes?: string;
 }
 
 export type UpdateAssetInput = Partial<CreateAssetInput>;
 
-export interface AssetListParams { status?: AssetStatus; category_id?: string; search?: string; page?: number; limit?: number; }
+export interface AssetListParams { status?: AssetStatus; category_id?: string; custodian_id?: string; search?: string; page?: number; limit?: number; }
 export interface PaginatedAssets { data: Asset[]; total: number; page: number; limit: number; hasMore: boolean; }
+
+/** An employee who can hold an asset (erp-api owns them, inventory-api reads them). */
+export interface HolderOption {
+  id: string;
+  name: string;
+  employee_number?: string;
+  /** No longer on staff. */
+  left?: boolean;
+}
+/** `available` is false when the plan has no HR, so there is nobody to choose. */
+export interface HolderOptions { data: HolderOption[]; available: boolean; }
 
 export interface CreateCategoryInput {
   name: string;
@@ -76,14 +89,15 @@ export type UpdateCategoryInput = Partial<CreateCategoryInput>;
 
 // ── Lifecycle operation records (returned as raw rows by the API) ──
 export interface AssetMaintenanceRec { id: string; maintenance_type?: string; scheduled_date?: string; completed_date?: string | null; performed_by?: string; cost?: number; description?: string; priority?: string; status?: string; next_maintenance_date?: string | null; created_at?: string; }
-export interface AssetTransferRec { id: string; from_location?: string; to_location?: string; to_user?: string | null; reason?: string; transfer_date?: string; status?: string; }
+export interface AssetTransferRec { id: string; from_location?: string; to_location?: string; from_user?: string | null; to_user?: string | null; reason?: string; transfer_date?: string; status?: string; }
 export interface AssetDisposalRec { id: string; disposal_method?: string; disposal_value?: number; reason?: string; disposal_date?: string; status?: string; }
 export interface AssetInsuranceRec { id: string; policy_number?: string; provider?: string; policy_type?: string; coverage_amount?: number; premium_amount?: number; start_date?: string; end_date?: string; deductible?: number; is_active?: boolean; }
 export interface AssetAuditRec { id: string; audit_date?: string; auditor_id?: string | null; status?: string; location_verified?: string; condition_verified?: string; discrepancies?: string; recommendations?: string; next_audit_date?: string | null; }
 export interface AssetReservationRec { id: string; reserved_by?: string; start_date?: string; end_date?: string; purpose?: string; status?: string; }
 
 export interface MaintenanceInput { maintenance_type?: string; scheduled_date?: string; performed_by?: string; cost?: number; description?: string; priority?: string; next_maintenance_date?: string; }
-export interface TransferInput { from_location?: string; to_location?: string; to_user?: string; reason?: string; }
+/** `to_user`: the employee who gets it; null hands it back to the store; left out, the holder stays. */
+export interface TransferInput { from_location?: string; to_location?: string; to_user?: string | null; reason?: string; }
 export interface DisposalInput { disposal_method?: string; disposal_value?: number; reason?: string; }
 export interface InsuranceInput { policy_number: string; provider?: string; policy_type?: string; coverage_amount?: number; premium_amount?: number; start_date?: string; end_date?: string; deductible?: number; }
 export interface AuditInput { auditor_id?: string; location_verified?: string; condition_verified?: string; discrepancies?: string; recommendations?: string; }
@@ -109,6 +123,9 @@ export const assetsApi = {
   update: (org: string, id: string, data: UpdateAssetInput) => apiClient.put<Asset>(`${base(org)}/${id}`, data),
   remove: (org: string, id: string) => apiClient.delete(`${base(org)}/${id}`),
   runDepreciation: (org: string, id: string) => apiClient.post<Asset>(`${base(org)}/${id}/depreciation-run`, {}),
+
+  holders: (org: string, params: { q?: string; ids?: string }, signal?: AbortSignal): Promise<HolderOptions> =>
+    apiClient.get<HolderOptions>(`${opBase(org)}/lookups/employees`, params, { signal }),
 
   dashboard: (org: string): Promise<AssetDashboard> => apiClient.get<AssetDashboard>(`${opBase(org)}/asset-dashboard`),
   listCategories: (org: string): Promise<AssetCategory[]> => apiClient.get<AssetCategory[]>(catBase(org)),

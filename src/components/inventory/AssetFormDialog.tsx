@@ -2,7 +2,8 @@
 
 import { Button, Card, CardContent, CardHeader, Input } from '@/components/ui/base';
 import { type Asset, type CreateAssetInput } from '@/lib/api/assets';
-import { useAssetCategories } from '@/hooks/useAssets';
+import { HolderPicker } from '@/components/inventory/HolderPicker';
+import { useAssetCategories, useHolderNames, useHolders } from '@/hooks/useAssets';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { DECIMAL_STEP, parseDecimal } from '@/lib/utils';
@@ -15,7 +16,7 @@ interface Props {
     onClose: () => void;
 }
 
-const DEPRECIATION_METHODS = ['straight_line', 'declining_balance', 'none'];
+const DEPRECIATION_METHODS = ['straight_line', 'declining_balance'];
 const CONDITIONS = ['new', 'good', 'fair', 'poor'];
 // KRA capital-allowance (wear-and-tear) classes — carried to Treasury so it computes the
 // allowance without a manual reclassify. Stable statutory classes (Income Tax Act 2nd Schedule).
@@ -31,6 +32,9 @@ const KRA_CA_CLASSES = [
 
 export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Props) {
     const { data: categories = [] } = useAssetCategories(org);
+    const hasStaff = useHolders(org).data?.available ?? false;
+    const holderName = useHolderNames(org, [asset?.custodian_id]);
+    const [custodianId, setCustodianId] = useState('');
     const [assetTag, setAssetTag] = useState(asset?.asset_tag ?? '');
     const [name, setName] = useState(asset?.name ?? '');
     const [categoryId, setCategoryId] = useState(asset?.category_id ?? '');
@@ -46,6 +50,14 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
     const [location, setLocation] = useState(asset?.location ?? '');
     const [condition, setCondition] = useState(asset?.condition ?? 'good');
     const [notes, setNotes] = useState(asset?.notes ?? '');
+
+    // A category's rate is the default for a new asset; a rate typed by hand stays.
+    function chooseCategory(id: string) {
+        const rateOf = (c: string) => categories.find((x) => x.id === c)?.depreciation_rate || 0;
+        const typed = depreciationRate ? parseDecimal(depreciationRate) : 0;
+        if (!asset && (!typed || typed === rateOf(categoryId ?? ''))) setDepreciationRate(rateOf(id) ? String(rateOf(id)) : '');
+        setCategoryId(id);
+    }
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -64,6 +76,7 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
             depreciation_method: depreciationMethod || undefined,
             kra_ca_class: kraCaClass || undefined,
             location: location.trim() || undefined,
+            custodian_id: custodianId || undefined,
             condition: condition || undefined,
             notes: notes.trim() || undefined,
         });
@@ -92,7 +105,7 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
                             <label className="space-y-1 block">
                                 <span className="text-sm font-medium">Category</span>
                                 <select className="w-full border border-border rounded-md px-3 py-2 text-sm bg-background"
-                                    value={categoryId ?? ''} onChange={(e) => setCategoryId(e.target.value)}>
+                                    value={categoryId ?? ''} onChange={(e) => chooseCategory(e.target.value)}>
                                     <option value="">— None —</option>
                                     {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
@@ -115,15 +128,17 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
                             </label>
                             <label className="space-y-1 block">
                                 <span className="text-sm font-medium">Purchase Cost</span>
-                                <Input type="number" step={DECIMAL_STEP} value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" />
+                                <Input type="number" step={DECIMAL_STEP} value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" disabled={!!asset} />
+                                {asset && <span className="text-xs text-muted-foreground">Booked in the ledger when the asset was registered.</span>}
                             </label>
                             <label className="space-y-1 block">
                                 <span className="text-sm font-medium">Salvage Value</span>
                                 <Input type="number" step={DECIMAL_STEP} value={salvageValue} onChange={(e) => setSalvageValue(e.target.value)} placeholder="0.00" />
                             </label>
                             <label className="space-y-1 block">
-                                <span className="text-sm font-medium">Depreciation Rate (%)</span>
-                                <Input type="number" step={DECIMAL_STEP} value={depreciationRate} onChange={(e) => setDepreciationRate(e.target.value)} placeholder="0.00" />
+                                <span className="text-sm font-medium">Depreciation Rate (% a year)</span>
+                                <Input type="number" min="0" max="100" step={DECIMAL_STEP} value={depreciationRate} onChange={(e) => setDepreciationRate(e.target.value)} placeholder="e.g. 12.5" />
+                                <span className="text-xs text-muted-foreground">Each monthly run takes a twelfth. Leave empty for no depreciation, such as land.</span>
                             </label>
                             <label className="space-y-1 block">
                                 <span className="text-sm font-medium">Depreciation Method</span>
@@ -151,6 +166,20 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
                                 <span className="text-sm font-medium">Location</span>
                                 <Input value={location} onChange={(e) => setLocation(e.target.value)} />
                             </label>
+                            {!asset && hasStaff && (
+                                <div className="space-y-1">
+                                    <span className="text-sm font-medium">Held by</span>
+                                    <HolderPicker org={org} value={custodianId} onChange={setCustodianId} />
+                                    <span className="text-xs text-muted-foreground">The member of staff who has it. HR sees it in their file and when they leave.</span>
+                                </div>
+                            )}
+                            {asset?.custodian_id && (
+                                <div className="space-y-1">
+                                    <span className="text-sm font-medium">Held by</span>
+                                    <p className="py-2 text-sm">{holderName(asset.custodian_id)}</p>
+                                    <span className="text-xs text-muted-foreground">Open the asset and add a transfer to hand it over.</span>
+                                </div>
+                            )}
                         </div>
                         <label className="space-y-1 block">
                             <span className="text-sm font-medium">Notes</span>

@@ -5,8 +5,9 @@ import { AssetFormDialog } from '@/components/inventory/AssetFormDialog';
 import { DetailDrawer } from '@/components/inventory/DetailDrawer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
-    useAssets, useCreateAsset, useUpdateAsset, useDeleteAsset, useRunDepreciation,
+    useAssets, useCreateAsset, useUpdateAsset, useDeleteAsset, useHolderNames, useHolders, useRunDepreciation,
 } from '@/hooks/useAssets';
+import { HolderPicker } from '@/components/inventory/HolderPicker';
 import { type Asset, type AssetStatus, type CreateAssetInput } from '@/lib/api/assets';
 import { DataTable } from '@bengo-hub/shared-ui-lib/data-table';
 import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
@@ -14,7 +15,7 @@ import { buildAssetColumns, STATUS_VARIANT, money } from './asset-columns';
 import { BarChart3, Boxes, FolderTree, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { toast } from 'sonner';
 import { usePermissions, P } from '@/hooks/usePermissions';
@@ -27,6 +28,7 @@ export default function AssetsPage() {
     const router = useRouter();
     const orgSlug = params?.orgSlug as string;
     const [status, setStatus] = useState<AssetStatus | ''>('');
+    const [holder, setHolder] = useState('');
     // The box updates on every key; `search` (the debounced term) drives the request.
     const searchBox = useDebouncedSearch();
     const search = searchBox.term;
@@ -38,21 +40,23 @@ export default function AssetsPage() {
     const [disposeTarget, setDisposeTarget] = useState<Asset | null>(null);
 
     const { data, isLoading, isError, refetch } = useAssets(orgSlug, {
-        status: status || undefined, search: search || undefined, page, limit: pageSize,
+        status: status || undefined, custodian_id: holder || undefined, search: search || undefined, page, limit: pageSize,
     });
+    const hasStaff = useHolders(orgSlug).data?.available ?? false;
+    const holderName = useHolderNames(orgSlug, [...(data?.data ?? []).map((a) => a.custodian_id), viewing?.custodian_id]);
     const createAsset = useCreateAsset(orgSlug);
     const updateAsset = useUpdateAsset(orgSlug);
     const deleteAsset = useDeleteAsset(orgSlug);
     const runDep = useRunDepreciation(orgSlug);
 
-    const { canAny } = usePermissions();
-    const canAdd = canAny([P.CATALOG_ADD, P.CATALOG_MANAGE]);
-    const canChange = canAny([P.CATALOG_CHANGE, P.CATALOG_MANAGE]);
-    const canDelete = canAny([P.CATALOG_DELETE, P.CATALOG_MANAGE]);
+    const { can } = usePermissions();
+    const canAdd = can(P.ASSETS_ADD);
+    const canChange = can(P.ASSETS_CHANGE);
+    const canDelete = can(P.ASSETS_DELETE);
 
     const rows = data?.data ?? [];
     const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
-    useResetPageOnChange(setPage, [status, search, pageSize]);
+    useResetPageOnChange(setPage, [status, holder, search, pageSize]);
 
     function act(label: string, p: Promise<unknown>) {
         p.then(() => toast.success(label)).catch(async (e) => toast.error(await apiErrorMessage(e, `Failed to ${label.toLowerCase()}`)));
@@ -86,17 +90,15 @@ export default function AssetsPage() {
         setDisposeTarget(null);
     }
 
-    const columns = useMemo(
-        () => buildAssetColumns({
-            canChange,
-            canDelete,
-            onView: setViewing,
-            onEdit: openEdit,
-            onDelete: handleDelete,
-            onDepreciate: (a) => act('Depreciation run', runDep.mutateAsync(a.id)),
-        }),
-        [canChange, canDelete, runDep],
-    );
+    const columns = buildAssetColumns({
+        canChange,
+        canDelete,
+        onView: setViewing,
+        onEdit: openEdit,
+        onDelete: handleDelete,
+        onDepreciate: (a) => act('Depreciation run', runDep.mutateAsync(a.id)),
+        holderName,
+    });
 
     return (
         <div className="p-6 space-y-6">
@@ -121,6 +123,11 @@ export default function AssetsPage() {
                             <option value="">All statuses</option>
                             {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
+                        {hasStaff && (
+                            <div className="sm:w-64">
+                                <HolderPicker org={orgSlug} value={holder} onChange={setHolder} placeholder="Held by anybody" />
+                            </div>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -173,6 +180,7 @@ export default function AssetsPage() {
                     { label: 'Serial No.', value: viewing.serial_number, hideIfEmpty: true },
                     { label: 'Model', value: viewing.model, hideIfEmpty: true },
                     { label: 'Manufacturer', value: viewing.manufacturer, hideIfEmpty: true },
+                    { label: 'Held by', value: holderName(viewing.custodian_id), hideIfEmpty: true },
                     { label: 'Location', value: viewing.location, hideIfEmpty: true },
                     { label: 'Purchase cost', value: money(viewing.purchase_cost) },
                     { label: 'Current value', value: money(viewing.current_value) },
