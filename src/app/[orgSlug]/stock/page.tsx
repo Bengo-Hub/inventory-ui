@@ -22,7 +22,7 @@ import { buildEOLColumns } from './eol-columns';
 import { AlertTriangle, BookOpen, FileSpreadsheet, History, Minus, Plus, RefreshCw, Search, Split } from 'lucide-react';
 import { StockExportDialog } from '@/components/inventory/ExportDialogs';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useResetPageOnChange } from '@/hooks/use-reset-page-on-change';
 import { useDebouncedSearch } from '@bengo-hub/shared-ui-lib/search';
 import { toast } from 'sonner';
@@ -95,17 +95,17 @@ function StockDrawer({
     const createAdj = useCreateAdjustment(orgSlug);
     const createBreakdown = useCreateBreakdown(orgSlug);
     // A pack linked from a loose item ("Sold loose from a pack" on the item form) prefills the
-    // child and units per pack, so a manual opening matches what a sale would open.
+    // child and units per pack, so a manual opening matches what a sale would open. Filled once,
+    // during render, like the page reset in use-reset-page-on-change.
     const { data: bulkChildren } = useBreakBulkChildren(orgSlug, item.id, showBreakdownForm);
     const [bdPrefilled, setBdPrefilled] = useState(false);
-    useEffect(() => {
-        const first = bulkChildren?.items?.[0];
-        if (!showBreakdownForm || !first || bdPrefilled || bdChildSku) return;
+    const linkedChild = bulkChildren?.items?.[0];
+    if (showBreakdownForm && linkedChild && !bdPrefilled && !bdChildSku) {
         setBdPrefilled(true);
-        setBdChildSku(first.sku);
-        setBdChildName(first.name);
-        setBdConversion(String(first.units_per_parent));
-    }, [bulkChildren, showBreakdownForm, bdPrefilled, bdChildSku]);
+        setBdChildSku(linkedChild.sku);
+        setBdChildName(linkedChild.name);
+        setBdConversion(String(linkedChild.units_per_parent));
+    }
 
     const status = stockStatus(item.available, item.reorder_point, item.type);
 
