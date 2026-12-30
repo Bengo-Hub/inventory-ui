@@ -235,6 +235,16 @@ All detail views now open as a right-side `Sheet` (`src/components/ui/sheet.tsx`
 - The new requisition form picks the project from a list (`useProjectOptions`, inventory-api `GET /inventory/lookups/projects`); closed projects are left out. Without the projects app the list is empty and the form works as before.
 - The wording and the rule for which buttons show are in `lib/requisition-fulfilment.ts` with a node test. Rules and API: inventory-api `docs/requisitions.md`.
 
+### Modifiers: kinds of choices (2026-12-30)
+
+- Every modifier group has a **kind**: cooking style, accompaniment, choice, extra or leave out. The form (`ModifierGroupFields`) shows a line of help for each kind. When none is chosen, the kind is read from the name and the page says so.
+- The modifiers page and the catalog show the kind as a badge next to the group, so "Dry fry" and "Chips" are no longer mixed up.
+- An option linked to an ingredient kept in g or ml asks for the amount and the unit. Without them one choice takes a whole stock unit.
+- **Add Modifier Group** (`ModifierGroupDialog`) starts from a ready-made group, such as Cooking style, or from a copy of another group, and adds it to many dishes at once. Dishes that already have a group of that name are skipped.
+- **Names and docket words** (`ModifierSetupDialog`) renames the kinds and the words printed in front of the options ("With: Chips"). A company that changes nothing keeps following the platform default.
+- A required group always asks for at least one option.
+- The form logic is in `src/lib/modifier-draft.ts`. Rules for stock: inventory-api `docs/recipes.md`. Open work: inventory-api `docs/sprints/sprint-menu-choices.md`.
+
 ### Approver signatures (2026-12-14)
 
 Every user has one saved signature, kept by auth-api and shared by every Codevertex app. I use the shared components from `@bengo-hub/shared-ui-lib/signature` (v0.1.166) through one module, `components/approvals/approval-signature.tsx`. inventory-api keeps a fixed copy of the approver's signature on each approval and prints it on the purchase order, requisition, purchase return and stock count PDFs.
