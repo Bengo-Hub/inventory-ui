@@ -141,6 +141,9 @@ export interface Item {
   return_window_days?: number | null; // null = tenant default
   allow_backorder?: boolean;     // orderable when out of stock
   is_discontinued?: boolean;     // hidden from new listings, existing stock still sellable
+  // What can be chosen on the item, in the order it is shown. Read only; written with the
+  // modifier group calls (lib/api/modifiers).
+  modifier_groups?: { id: string; name: string; kind: string; kind_label: string; options: { id: string; name: string }[] }[];
   // Variants: a parent lists its active children in variants[] when the list is read with
   // include=variants. A child carries variant_of (parent item id) and its attributes. All
   // three are read only; write them with itemsApi.saveVariants.
@@ -728,11 +731,16 @@ export interface MenuItemModifierOptionInput {
   name:             string;
   price_adjustment?: number;
   stock_sku?:        string;
+  /** How much of stock_sku one choice takes. Without a unit it is in the item's stock unit. */
+  deduction_qty?:    number;
+  deduction_unit?:   string;
   is_default?:       boolean;
 }
 
 export interface MenuItemModifierInput {
   group_name:     string;
+  /** preparation, accompaniment, choice, extra or removal; empty lets the name decide. */
+  kind?:          string;
   is_required?:   boolean;
   min_selections?: number;
   max_selections?: number;

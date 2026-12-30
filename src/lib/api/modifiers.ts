@@ -24,6 +24,14 @@ export interface ModifierGroup {
     item_name?: string;
     item_sku?: string;
     name: string;
+    /** What the group is for: preparation, accompaniment, choice, extra or removal. */
+    kind?: string;
+    /** The company's name for the kind, e.g. "Cooking style". */
+    kind_label?: string;
+    /** False when the kind was read from the group's name because nobody chose one. */
+    kind_chosen?: boolean;
+    /** Words printed in front of the chosen options, e.g. "With". */
+    line_label?: string;
     min_selections: number;
     max_selections: number;
     is_required: boolean;
@@ -33,7 +41,48 @@ export interface ModifierGroup {
     updated_at?: string;
 }
 
+/** A kind of modifier group with the company's own words for it. */
+export interface ModifierKind {
+    code: string;
+    label: string;
+    /** Printed in front of the chosen options on dockets, bills and receipts. */
+    line_prefix: string;
+    help?: string;
+}
+
+/** A ready-made group that can be added to many dishes at once. */
+export interface ModifierSet {
+    code: string;
+    name: string;
+    kind: string;
+    is_required: boolean;
+    min_selections: number;
+    max_selections: number;
+    options: {
+        name: string;
+        sku?: string;
+        price_adjustment?: number;
+        deduction_qty?: number;
+        deduction_unit?: string;
+        is_default?: boolean;
+    }[];
+}
+
+export interface ModifierSetup {
+    kinds: ModifierKind[];
+    sets: ModifierSet[];
+}
+
+/** What to save. A list that is sent replaces the company's own; an empty one goes back to the
+ *  standard list. */
+export interface ModifierSetupChange {
+    kinds?: Pick<ModifierKind, 'code' | 'label' | 'line_prefix'>[];
+    sets?: ModifierSet[];
+}
+
 export interface ModifierOptionPayload {
+    /** Keeps a saved option; without it the name decides which option is meant. */
+    id?: string;
     name: string;
     sku?: string;
     price_adjustment: number;
@@ -45,13 +94,26 @@ export interface ModifierOptionPayload {
 }
 
 export interface ModifierGroupPayload {
-    item_id: string;
     name: string;
+    kind?: string;
     min_selections: number;
     max_selections: number;
     is_required: boolean;
-    /** Full option set — replaces existing options on update. */
+    /** The group's full option list. Saved options that are not in it are removed. */
     options: ModifierOptionPayload[];
+}
+
+export interface AttachedDish {
+    item_id: string;
+    name?: string;
+    sku?: string;
+    reason?: string;
+}
+
+export interface AttachGroupResult {
+    added: AttachedDish[];
+    /** Dishes left as they were, with the reason. */
+    skipped: AttachedDish[];
 }
 
 export interface ModifierGroupListParams {
@@ -78,8 +140,9 @@ export function fetchModifierGroup(orgSlug: string, id: string) {
     return apiClient.get<ModifierGroup>(`/api/v1/${orgSlug}/inventory/modifier-groups/${id}`);
 }
 
-export function createModifierGroup(orgSlug: string, data: ModifierGroupPayload) {
-    return apiClient.post<ModifierGroup>(`/api/v1/${orgSlug}/inventory/modifier-groups`, data);
+/** Adds one group to one or many dishes. A dish that has a group of that name keeps its own. */
+export function attachModifierGroup(orgSlug: string, itemIds: string[], group: ModifierGroupPayload) {
+    return apiClient.post<AttachGroupResult>(`/api/v1/${orgSlug}/inventory/modifier-groups/attach`, { item_ids: itemIds, group });
 }
 
 export function updateModifierGroup(orgSlug: string, id: string, data: ModifierGroupPayload) {
@@ -88,4 +151,12 @@ export function updateModifierGroup(orgSlug: string, id: string, data: ModifierG
 
 export function deleteModifierGroup(orgSlug: string, id: string) {
     return apiClient.delete<void>(`/api/v1/${orgSlug}/inventory/modifier-groups/${id}`);
+}
+
+export function fetchModifierSetup(orgSlug: string) {
+    return apiClient.get<ModifierSetup>(`/api/v1/${orgSlug}/inventory/modifier-setup`);
+}
+
+export function saveModifierSetup(orgSlug: string, change: ModifierSetupChange) {
+    return apiClient.put<ModifierSetup>(`/api/v1/${orgSlug}/inventory/modifier-setup`, change);
 }

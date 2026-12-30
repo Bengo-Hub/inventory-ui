@@ -819,6 +819,11 @@ export default function CatalogPage() {
             <Badge variant="outline" className="ml-1.5 text-[10px]">{i.variants!.length} variant{i.variants!.length === 1 ? '' : 's'}</Badge>
           )}
           {i.variant_of && <Badge variant="outline" className="ml-1.5 text-[10px]">Variant</Badge>}
+          {(i.modifier_groups ?? []).map((g) => (
+            <span key={g.id} title={`${g.name}: ${g.options.map((o) => o.name).join(', ')}`}>
+              <Badge variant={g.kind === 'preparation' ? 'default' : 'outline'} className="ml-1.5 text-[10px]">{g.kind_label || g.name}</Badge>
+            </span>
+          ))}
         </button>
       ),
     },
