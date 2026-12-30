@@ -284,8 +284,8 @@ const TABS = [
     { key: 'audits', label: 'Audits' },
 ] as const;
 
-export function AssetLifecycleTabs({ org, assetId }: { org: string; assetId: string }) {
-    const [tab, setTab] = useState<string>('maintenance');
+export function AssetLifecycleTabs({ org, assetId, openTab }: { org: string; assetId: string; openTab?: string | null }) {
+    const [tab, setTab] = useState<string>(TABS.find((t) => t.key === openTab)?.key ?? 'maintenance');
     return (
         <Card>
             <CardHeader>

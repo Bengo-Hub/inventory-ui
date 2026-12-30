@@ -101,6 +101,9 @@ export interface Item {
   // Current stock levels (sum across all warehouses, from ListItems).
   available?: number | null;
   on_hand?: number | null;
+  // True when the item keeps a balance of its own. A menu recipe does not: its available and
+  // on_hand are the portions its ingredients can still make. Set on item lists only.
+  holds_stock?: boolean;
   // Display text for unit_id (e.g. "btl"/"BOTTLE") — on_hand/available are counted in this
   // unit, which is NOT necessarily the unit_content_uom below.
   unit_abbreviation?: string;

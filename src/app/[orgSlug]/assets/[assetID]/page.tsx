@@ -6,7 +6,7 @@ import { useAsset, useHolderNames, useRunDepreciation } from '@/hooks/useAssets'
 import { usePermissions, P } from '@/hooks/usePermissions';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/error-message';
 
@@ -14,6 +14,7 @@ export default function AssetDetailPage() {
     const params = useParams();
     const org = params?.orgSlug as string;
     const assetId = params?.assetID as string;
+    const openTab = useSearchParams().get('tab');
     const { data: asset, isLoading } = useAsset(org, assetId);
     const depreciate = useRunDepreciation(org);
     const holderName = useHolderNames(org, [asset?.custodian_id]);
@@ -78,7 +79,7 @@ export default function AssetDetailPage() {
                     </CardContent>
                 </Card>
                 <div className="lg:col-span-2">
-                    <AssetLifecycleTabs org={org} assetId={assetId} />
+                    <AssetLifecycleTabs org={org} assetId={assetId} openTab={openTab} />
                 </div>
             </div>
         </div>

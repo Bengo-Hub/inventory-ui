@@ -4,6 +4,7 @@ import { Button, Card, CardContent, CardHeader, Input } from '@/components/ui/ba
 import { type Asset, type CreateAssetInput } from '@/lib/api/assets';
 import { HolderPicker } from '@/components/inventory/HolderPicker';
 import { useAssetCategories, useHolderNames, useHolders } from '@/hooks/useAssets';
+import { useAssetClasses } from '@/hooks/useTaxes';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { DECIMAL_STEP, parseDecimal } from '@/lib/utils';
@@ -18,20 +19,10 @@ interface Props {
 
 const DEPRECIATION_METHODS = ['straight_line', 'declining_balance'];
 const CONDITIONS = ['new', 'good', 'fair', 'poor'];
-// KRA capital-allowance (wear-and-tear) classes — carried to Treasury so it computes the
-// allowance without a manual reclassify. Stable statutory classes (Income Tax Act 2nd Schedule).
-const KRA_CA_CLASSES = [
-    { value: '', label: 'Unclassified (set later in Treasury)' },
-    { value: 'CA_CLASS_1', label: 'Class I — Heavy machinery / earthmoving (37.5%)' },
-    { value: 'CA_CLASS_2', label: 'Class II — Computers & peripherals (30%)' },
-    { value: 'CA_CLASS_3', label: 'Class III — Vehicles & general plant (25%)' },
-    { value: 'CA_CLASS_4', label: 'Class IV — Furniture, fittings & other (12.5%)' },
-    { value: 'CA_IBA', label: 'Industrial Building Allowance (2.5%)' },
-    { value: 'CA_COMMERCIAL_BLDG', label: 'Commercial Building (10%)' },
-];
 
 export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Props) {
     const { data: categories = [] } = useAssetCategories(org);
+    const { data: assetClasses } = useAssetClasses(org);
     const hasStaff = useHolders(org).data?.available ?? false;
     const holderName = useHolderNames(org, [asset?.custodian_id]);
     const [custodianId, setCustodianId] = useState('');
@@ -50,6 +41,8 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
     const [location, setLocation] = useState(asset?.location ?? '');
     const [condition, setCondition] = useState(asset?.condition ?? 'good');
     const [notes, setNotes] = useState(asset?.notes ?? '');
+
+    const chosenClass = assetClasses?.classes.find((c) => c.code === kraCaClass);
 
     // A category's rate is the default for a new asset; a rate typed by hand stays.
     function chooseCategory(id: string) {
@@ -128,7 +121,7 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
                             </label>
                             <label className="space-y-1 block">
                                 <span className="text-sm font-medium">Purchase Cost</span>
-                                <Input type="number" step={DECIMAL_STEP} value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" disabled={!!asset} />
+                                <Input type="number" step={DECIMAL_STEP} value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" disabled={!!asset?.purchase_cost} />
                                 {asset && <span className="text-xs text-muted-foreground">Booked in the ledger when the asset was registered.</span>}
                             </label>
                             <label className="space-y-1 block">
@@ -148,12 +141,19 @@ export function AssetFormDialog({ org, asset, isPending, onSubmit, onClose }: Pr
                                 </select>
                             </label>
                             <label className="space-y-1 block">
-                                <span className="text-sm font-medium">KRA Capital-Allowance Class</span>
+                                <span className="text-sm font-medium">Capital allowance class</span>
                                 <select className="w-full border border-border rounded-md px-3 py-2 text-sm bg-background"
                                     value={kraCaClass} onChange={(e) => setKraCaClass(e.target.value)}>
-                                    {KRA_CA_CLASSES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                                    {/* A class once chosen can be changed, not taken away. */}
+                                    <option value="" disabled={!!asset?.kra_ca_class}>No class yet</option>
+                                    {kraCaClass && !chosenClass && <option value={kraCaClass}>{kraCaClass} (not in force now)</option>}
+                                    {assetClasses?.classes.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                                 </select>
-                                <span className="text-xs text-muted-foreground">Sets how KRA capital allowances are computed in Treasury. Leave blank to classify later.</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {assetClasses && !assetClasses.available
+                                        ? 'The classes could not be read from Treasury. Save the asset and choose its class later.'
+                                        : chosenClass?.notes || 'Says how the income tax return deducts the cost. It can be chosen later, too.'}
+                                </span>
                             </label>
                             <label className="space-y-1 block">
                                 <span className="text-sm font-medium">Condition</span>

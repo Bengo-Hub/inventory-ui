@@ -11,6 +11,13 @@ export interface TaxCode {
   kra_code?: string;
 }
 
+/** A capital allowance class in force. Treasury keeps the rates and the calculation. */
+export interface AssetClass {
+  code: string;
+  name: string;
+  notes?: string;
+}
+
 export const taxesApi = {
   list: async (orgSlug: string): Promise<TaxCode[]> => {
     const res = await apiClient.get<{ tax_codes: TaxCode[]; total: number } | TaxCode[]>(
@@ -18,4 +25,7 @@ export const taxesApi = {
     );
     return Array.isArray(res) ? res : res.tax_codes ?? [];
   },
+  /** available is false when treasury could not be read. */
+  assetClasses: (orgSlug: string) =>
+    apiClient.get<{ classes: AssetClass[]; available: boolean }>(`/api/v1/${orgSlug}/inventory/asset-classes`),
 };

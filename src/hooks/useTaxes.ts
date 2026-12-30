@@ -11,3 +11,13 @@ export function useTaxes(orgSlug: string) {
     staleTime: 300_000,
   });
 }
+
+/** The capital allowance classes in force, from treasury-api via inventory-api. */
+export function useAssetClasses(orgSlug: string) {
+  return useQuery({
+    queryKey: ['asset-classes', orgSlug],
+    queryFn: () => taxesApi.assetClasses(orgSlug),
+    enabled: !!orgSlug,
+    staleTime: 300_000,
+  });
+}

@@ -837,6 +837,17 @@ export default function CatalogPage() {
         if (i.type === 'SERVICE' || i.type === 'VOUCHER') {
           return <span className="text-muted-foreground" title="Services hold no stock">n/a</span>;
         }
+        // A menu recipe holds no stock: the number is what its ingredients can still make.
+        if (i.type === 'RECIPE' && !i.holds_stock) {
+          return (
+            <span
+              className="text-muted-foreground"
+              title="Made to order, so it holds no stock. This is how many portions its ingredients can still make; only the ingredients are counted."
+            >
+              makes {Math.max(0, i.on_hand).toLocaleString()}
+            </span>
+          );
+        }
         const out = i.on_hand <= 0;
         const low = !out && i.reorder_level != null && i.on_hand <= i.reorder_level;
         return (

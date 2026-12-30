@@ -81,12 +81,14 @@ export default function AssetsPage() {
     function openNew() { setEditing(null); setDialogOpen(true); }
 
     function handleDelete(a: Asset) {
-        setDisposeTarget(a);
+        // A cost is in the books, and only a disposal takes it off.
+        if (a.purchase_cost && a.status !== 'disposed') router.push(`/${orgSlug}/assets/${a.id}?tab=disposals`);
+        else setDisposeTarget(a);
     }
 
     function confirmDispose() {
         if (!disposeTarget) return;
-        act('Deleted', deleteAsset.mutateAsync(disposeTarget.id));
+        act('Asset retired', deleteAsset.mutateAsync(disposeTarget.id));
         setDisposeTarget(null);
     }
 
@@ -202,10 +204,10 @@ export default function AssetsPage() {
 
             <ConfirmDialog
                 open={!!disposeTarget}
-                title={`Dispose/retire asset "${disposeTarget?.name ?? ''}"?`}
-                description="This cannot be undone."
+                title={`Retire asset "${disposeTarget?.name ?? ''}"?`}
+                description="It leaves the list of assets in use. Nothing changes in the books. This cannot be undone."
                 variant="danger"
-                confirmLabel="Dispose"
+                confirmLabel="Retire"
                 onConfirm={confirmDispose}
                 onCancel={() => setDisposeTarget(null)}
             />
